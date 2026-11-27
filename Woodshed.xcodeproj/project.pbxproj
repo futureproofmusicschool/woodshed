@@ -1,0 +1,330 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2677EF0E9490C4F5799BBACC /* WaveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4692D2C81B20CD7D472C448D /* WaveView.swift */; };
+		52B81C5E0DC0D6E2819383F4 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA37113F298894531BA98B6F /* Library.swift */; };
+		7F105420B3DB550520827E6C /* ProcessTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */; };
+		9E6B0B9B58B1E9313C74AF64 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B80B2A22000C9E85F371807 /* ContentView.swift */; };
+		A37188D25E34B6F53E19A2CF /* Tempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E526DD228DF2B94EB9CB7FC /* Tempo.swift */; };
+		C241E24E7839E4D1CF178ADB /* Fetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8DD2A304D52ACE2C77B8B1 /* Fetcher.swift */; };
+		C759260191189DA0DDF83C05 /* WoodshedApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */; };
+		E91363879B9F8807576AD866 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = E117A4EBEBF80E2D026A3BF8 /* Player.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1F8DD2A304D52ACE2C77B8B1 /* Fetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fetcher.swift; sourceTree = "<group>"; };
+		4692D2C81B20CD7D472C448D /* WaveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveView.swift; sourceTree = "<group>"; };
+		49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WoodshedApp.swift; sourceTree = "<group>"; };
+		72FF2123FEA08CA68AD3CE65 /* Woodshed.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Woodshed.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8B80B2A22000C9E85F371807 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		9E526DD228DF2B94EB9CB7FC /* Tempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tempo.swift; sourceTree = "<group>"; };
+		9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessTap.swift; sourceTree = "<group>"; };
+		BA37113F298894531BA98B6F /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		D29A0AF002BA8AFB23262B2C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		E117A4EBEBF80E2D026A3BF8 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		5101B46F68D259636360E63E = {
+			isa = PBXGroup;
+			children = (
+				964E92AD08D4FCC67CEC6AB8 /* Woodshed */,
+				A1451DE4E151CF72B0A5B579 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		964E92AD08D4FCC67CEC6AB8 /* Woodshed */ = {
+			isa = PBXGroup;
+			children = (
+				8B80B2A22000C9E85F371807 /* ContentView.swift */,
+				1F8DD2A304D52ACE2C77B8B1 /* Fetcher.swift */,
+				D29A0AF002BA8AFB23262B2C /* Info.plist */,
+				BA37113F298894531BA98B6F /* Library.swift */,
+				E117A4EBEBF80E2D026A3BF8 /* Player.swift */,
+				9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */,
+				9E526DD228DF2B94EB9CB7FC /* Tempo.swift */,
+				4692D2C81B20CD7D472C448D /* WaveView.swift */,
+				49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */,
+			);
+			path = Woodshed;
+			sourceTree = "<group>";
+		};
+		A1451DE4E151CF72B0A5B579 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				72FF2123FEA08CA68AD3CE65 /* Woodshed.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3F6653BD24C443827F292AB3 /* Woodshed */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE61834BDE5247580259564C /* Build configuration list for PBXNativeTarget "Woodshed" */;
+			buildPhases = (
+				6D85FDC97DFFDAB89BE9C5C9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Woodshed;
+			packageProductDependencies = (
+			);
+			productName = Woodshed;
+			productReference = 72FF2123FEA08CA68AD3CE65 /* Woodshed.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		80C9B890F6169B354A85B3B4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					3F6653BD24C443827F292AB3 = {
+						
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 7D46A2A686D15A50342BFF2D /* Build configuration list for PBXProject "Woodshed" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 5101B46F68D259636360E63E;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A1451DE4E151CF72B0A5B579 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3F6653BD24C443827F292AB3 /* Woodshed */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6D85FDC97DFFDAB89BE9C5C9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9E6B0B9B58B1E9313C74AF64 /* ContentView.swift in Sources */,
+				C241E24E7839E4D1CF178ADB /* Fetcher.swift in Sources */,
+				52B81C5E0DC0D6E2819383F4 /* Library.swift in Sources */,
+				E91363879B9F8807576AD866 /* Player.swift in Sources */,
+				7F105420B3DB550520827E6C /* ProcessTap.swift in Sources */,
+				A37188D25E34B6F53E19A2CF /* Tempo.swift in Sources */,
+				2677EF0E9490C4F5799BBACC /* WaveView.swift in Sources */,
+				C759260191189DA0DDF83C05 /* WoodshedApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2950AE1751B6E325E01FAE39 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		4C2F27CF059F64B278EBF3AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Woodshed/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.futureproofmusic.woodshed;
+				PRODUCT_NAME = Woodshed;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		806031D4270F1C09E963D200 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C940F3A9FBD52E5707D5ACD7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Woodshed/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.futureproofmusic.woodshed;
+				PRODUCT_NAME = Woodshed;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7D46A2A686D15A50342BFF2D /* Build configuration list for PBXProject "Woodshed" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				806031D4270F1C09E963D200 /* Debug */,
+				2950AE1751B6E325E01FAE39 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CE61834BDE5247580259564C /* Build configuration list for PBXNativeTarget "Woodshed" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C2F27CF059F64B278EBF3AB /* Debug */,
+				C940F3A9FBD52E5707D5ACD7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 80C9B890F6169B354A85B3B4 /* Project object */;
+}

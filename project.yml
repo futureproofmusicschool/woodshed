@@ -1,0 +1,23 @@
+name: Woodshed
+options:
+  bundleIdPrefix: com.futureproofmusic
+  deploymentTarget:
+    macOS: "15.0"
+targets:
+  Woodshed:
+    type: application
+    platform: macOS
+    sources: [Woodshed]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.futureproofmusic.woodshed
+        PRODUCT_NAME: Woodshed
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Woodshed/Info.plist
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO

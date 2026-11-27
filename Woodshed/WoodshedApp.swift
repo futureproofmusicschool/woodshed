@@ -1,0 +1,139 @@
+import AppKit
+import SwiftUI
+
+@main
+struct WoodshedApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView(model: model, library: model.library, fetcher: model.fetcher, player: model.player)
+                .frame(minWidth: 1040, minHeight: 680)
+                .preferredColorScheme(.dark)
+        }
+        .windowToolbarStyle(.unified(showsTitle: true))
+    }
+}
+
+@MainActor final class AppModel: ObservableObject {
+    let library = Library()
+    let player = Player()
+    let fetcher = Fetcher()
+
+    @Published var selection: Song.ID? { didSet { if selection != oldValue { open() } } }
+    @Published private(set) var song: Song?
+    @Published var openError: String?
+    private var keyMonitor: Any?
+
+    init() {
+        fetcher.onSong = { [weak self] s in
+            self?.library.add(s)
+            self?.selection = s.id
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveSettings() }
+        }
+        installKeys()
+    }
+
+    private func open() {
+        saveSettings()
+        player.pause()
+        guard let id = selection, let s = library.songs.first(where: { $0.id == id }) else { song = nil; return }
+        do {
+            try player.load(library.url(for: s))
+            player.speed = s.speed
+            player.filter = s.filter
+            song = s
+            openError = nil
+        } catch {
+            song = nil
+            openError = "Couldn't open “\(s.title)”: \(error.localizedDescription)"
+        }
+    }
+
+    func edit(_ change: (inout Song) -> Void) {
+        guard var s = song else { return }
+        change(&s)
+        song = s
+        library.update(s)
+    }
+
+    func saveSettings() {
+        guard song != nil else { return }
+        let speed = player.speed, filter = player.filter
+        edit { $0.speed = speed; $0.filter = filter }
+    }
+
+    func delete(_ s: Song) {
+        if selection == s.id { selection = nil }
+        library.remove(s)
+    }
+
+    // MARK: Loops
+
+    func loopBars(_ bars: Int) {
+        guard let s = song, let bar = s.barSeconds else { return }
+        let now = player.time
+        let start = player.loopOn && player.loop?.contains(now) == true ? player.loop!.lowerBound : s.barStart(containing: now)
+        player.setLoop(start...(start + Double(bars) * bar))
+    }
+
+    func resizeLoop(_ factor: Double) {
+        guard let l = player.loop else { return }
+        let len = (l.upperBound - l.lowerBound) * factor
+        guard len > 0.05 else { return }
+        player.setLoop(l.lowerBound...(l.lowerBound + len), on: player.loopOn)
+    }
+
+    func shiftLoop(_ direction: Double) {
+        guard let l = player.loop else { return }
+        let len = l.upperBound - l.lowerBound
+        let a = l.lowerBound + direction * len
+        guard a >= -0.001, a + len <= player.duration + 0.001 else { return }
+        player.setLoop(max(0, a)...(max(0, a) + len), on: player.loopOn)
+        if player.loopOn { player.toLoopStart() }
+    }
+
+    func saveLoop() {
+        guard let l = player.loop, let s = song else { return }
+        guard !s.loops.contains(where: { abs($0.start - l.lowerBound) < 0.01 && abs($0.end - l.upperBound) < 0.01 }) else { return }
+        edit { $0.loops.append(SavedLoop(name: s.loopName(l), start: l.lowerBound, end: l.upperBound)); $0.loops.sort { $0.start < $1.start } }
+    }
+
+    func stepBar(_ direction: Double) {
+        let step = song?.barSeconds ?? 5
+        player.seek(max(0, min(player.duration, player.time + direction * step)))
+    }
+
+    // MARK: Keys (ignored while typing in a text field)
+
+    private func installKeys() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            MainActor.assumeIsolated {
+                guard let self, self.song != nil else { return e }
+                if NSApp.keyWindow?.firstResponder is NSText { return e }
+                if !e.modifierFlags.intersection([.command, .control, .option]).isEmpty { return e }
+                switch e.keyCode {
+                case 49: self.player.toggle(); return nil              // space
+                case 123: self.stepBar(-1); return nil                // left
+                case 124: self.stepBar(1); return nil                 // right
+                case 36: self.player.toLoopStart(); return nil        // return
+                default: break
+                }
+                switch e.charactersIgnoringModifiers?.lowercased() {
+                case "l": self.player.setLoopOn(!self.player.loopOn); return nil
+                case "[": self.shiftLoop(-1); return nil
+                case "]": self.shiftLoop(1); return nil
+                case "-": self.resizeLoop(0.5); return nil
+                case "=": self.resizeLoop(2); return nil
+                case "1": self.loopBars(1); return nil
+                case "2": self.loopBars(2); return nil
+                case "4": self.loopBars(4); return nil
+                case "8": self.loopBars(8); return nil
+                default: return e
+                }
+            }
+        }
+    }
+}
