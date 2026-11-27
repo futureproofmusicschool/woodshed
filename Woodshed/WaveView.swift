@@ -1,19 +1,14 @@
 import AppKit
 import SwiftUI
 
-enum Palette {
-    static let ahead = Color(red: 0.93, green: 0.30, blue: 0.75)
-    static let played = Color(red: 0.55, green: 0.42, blue: 0.95)
-    static let loop = Color(red: 1.0, green: 0.77, blue: 0.0)
-    static let grid = Color.white
-}
 
 /// A stretch of the song's waveform with the beat grid, the loop and the playhead.
 /// Click to jump. Drag across it to make a loop (snaps to beats; hold Option to place it freely).
 /// Grab a loop edge to move just that edge: free by default, since live drummers drift off any
 /// grid; hold Shift to snap it to the nearest beat.
 struct WaveView: View {
-    let peaks: [Float]
+    let left: [Float]
+    let right: [Float]
     let duration: Double
     let window: ClosedRange<Double>
     let time: Double
@@ -69,8 +64,6 @@ struct WaveView: View {
                         }
                     })
         }
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.35)))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private var shown: ClosedRange<Double> { frozen ?? window }
@@ -106,34 +99,63 @@ struct WaveView: View {
         }
     }
 
+    /// The canonical stereo waveform (design system 6b.7): left channel up in the fuchsia pair,
+    /// right channel down in the violet pair, gradient toward the tip, a soft on-canvas glow.
+    /// The part already played is dimmed. Then the beat grid, the loop and the playhead.
     private func draw(_ ctx: GraphicsContext, _ size: CGSize) {
         func x(_ t: Double) -> CGFloat { size.width * CGFloat((t - shown.lowerBound) / span) }
         let mid = size.height / 2
+        let half = mid * 0.92
 
-        // Waveform, mirrored round the centre, one column every 2 points.
-        let pitch: CGFloat = 2
-        var ahead = Path(), done = Path()
+        // Faint horizontal grid and the centreline.
+        var grid = Path()
+        for f in [0.25, 0.75] { grid.addRect(CGRect(x: 0, y: size.height * f, width: size.width, height: 1)) }
+        ctx.fill(grid, with: .color(.white.opacity(0.03)))
+        ctx.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(FP.purple.opacity(0.15)))
+
+        let pitch: CGFloat = overview ? 2 : 3, barW: CGFloat = overview ? 1.4 : 2
+        var upAhead = Path(), downAhead = Path(), upDone = Path(), downDone = Path(), hiUp = Path(), hiDown = Path()
         var col: CGFloat = 0
         while col < size.width {
             let t0 = shown.lowerBound + span * Double(col / size.width)
             let t1 = shown.lowerBound + span * Double((col + pitch) / size.width)
-            let i0 = max(0, Int(t0 * 100)), i1 = min(peaks.count, max(i0 + 1, Int(t1 * 100)))
-            var m: Float = 0
-            if i0 < i1 { for i in i0..<i1 { m = max(m, peaks[i]) } }
-            let h = max(1, CGFloat(m) * (size.height * 0.46))
-            let r = CGRect(x: col, y: mid - h, width: pitch - 0.6, height: h * 2)
-            if t0 < time { done.addRect(r) } else { ahead.addRect(r) }
+            let i0 = max(0, Int(t0 * 100)), i1 = min(left.count, max(i0 + 1, Int(t1 * 100)))
+            var ml: Float = 0, mr: Float = 0
+            if i0 < i1 { for i in i0..<i1 { ml = max(ml, left[i]); mr = max(mr, right[min(i, right.count - 1)]) } }
+            let hl = max(0.5, CGFloat(ml) * half), hr = max(0.5, CGFloat(mr) * half)
+            let up = CGRect(x: col, y: mid - hl, width: barW, height: hl)
+            let down = CGRect(x: col, y: mid, width: barW, height: hr)
+            if t0 < time { upDone.addRect(up); downDone.addRect(down) } else { upAhead.addRect(up); downAhead.addRect(down) }
+            hiUp.addRect(CGRect(x: col, y: mid - hl * 0.6, width: barW, height: hl * 0.6))
+            hiDown.addRect(CGRect(x: col, y: mid, width: barW, height: hr * 0.6))
             col += pitch
         }
-        ctx.fill(done, with: .color(Palette.played.opacity(0.75)))
-        ctx.fill(ahead, with: .color(Palette.ahead))
+        let gl = Gradient(stops: [.init(color: FP.waveLDeep.opacity(0.4), location: 0), .init(color: FP.waveLDeep, location: 0.5), .init(color: FP.waveL, location: 1)])
+        let gr = Gradient(stops: [.init(color: FP.waveRDeep.opacity(0.4), location: 0), .init(color: FP.waveRDeep, location: 0.5), .init(color: FP.waveR, location: 1)])
+        let toTop = GraphicsContext.Shading.linearGradient(gl, startPoint: CGPoint(x: 0, y: mid), endPoint: CGPoint(x: 0, y: mid - half))
+        let toBottom = GraphicsContext.Shading.linearGradient(gr, startPoint: CGPoint(x: 0, y: mid), endPoint: CGPoint(x: 0, y: mid + half))
+        ctx.drawLayer { l in
+            if !overview { l.addFilter(.shadow(color: FP.waveL.opacity(0.85), radius: 6)) }
+            l.fill(upAhead, with: toTop)
+        }
+        ctx.drawLayer { l in
+            if !overview { l.addFilter(.shadow(color: FP.waveR.opacity(0.85), radius: 6)) }
+            l.fill(downAhead, with: toBottom)
+        }
+        ctx.drawLayer { l in
+            l.opacity = 0.4
+            l.fill(upDone, with: toTop)
+            l.fill(downDone, with: toBottom)
+        }
+        // Inner highlight over the inner 60%.
+        ctx.fill(hiUp, with: .color(FP.waveL.opacity(0.4 * 0.35)))
+        ctx.fill(hiDown, with: .color(FP.waveR.opacity(0.4 * 0.35)))
 
         // Beat grid. Bar lines stronger, numbered.
         if let p = song.beatSeconds {
             let beatGap = size.width * CGFloat(p / span)
             let barGap = beatGap * 4
             let showBeats = !overview && beatGap >= 7
-            // Overview: label every N bars so numbers never crowd.
             var every = 1
             while barGap * CGFloat(every) < (overview ? 46 : 34) { every *= 2 }
             var k = ((shown.lowerBound - song.downbeat) / p).rounded(.up)
@@ -143,14 +165,13 @@ struct WaveView: View {
                 if t > shown.upperBound { break }
                 if t >= 0 {
                     let ki = Int(k)
-                    let isBar = ((ki % 4) + 4) % 4 == 0
-                    if isBar {
+                    if ((ki % 4) + 4) % 4 == 0 {
                         let bar = Int((Double(ki) / 4).rounded(.down)) + 1
                         if ((bar - 1) % every + every) % every == 0 {
                             bars.addRect(CGRect(x: x(t) - 0.5, y: 0, width: 1, height: size.height))
                             if bar >= 1 {
-                                ctx.draw(Text("\(bar)").font(.system(size: overview ? 9 : 11, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(Palette.grid.opacity(0.8)), at: CGPoint(x: x(t) + 3, y: 2), anchor: .topLeading)
+                                ctx.draw(Text("\(bar)").font(FP.satoshi(overview ? 9 : 10, .bold)).foregroundStyle(FP.dim),
+                                         at: CGPoint(x: x(t) + 3, y: 2), anchor: .topLeading)
                             }
                         } else if !overview && barGap >= 7 {
                             beats.addRect(CGRect(x: x(t) - 0.5, y: 0, width: 1, height: size.height))
@@ -161,31 +182,31 @@ struct WaveView: View {
                 }
                 k += 1
             }
-            ctx.fill(beats, with: .color(Palette.grid.opacity(0.22)))
-            ctx.fill(bars, with: .color(Palette.grid.opacity(0.55)))
+            ctx.fill(beats, with: .color(.white.opacity(0.08)))
+            ctx.fill(bars, with: .color(.white.opacity(0.22)))
         }
 
-        // Loop band (or the one being dragged).
+        // Loop band (or the one being dragged): purple is the accent for highlights.
         var band: ClosedRange<Double>? = loop
         var bandOn = loopOn
         if let p = provisional { band = p; bandOn = true }
         if let band {
             let x0 = x(band.lowerBound), w = max(3, x(band.upperBound) - x0)
-            ctx.fill(Path(CGRect(x: x0, y: 0, width: w, height: size.height)), with: .color(Palette.loop.opacity(bandOn ? 0.22 : 0.08)))
-            let edge = Palette.loop.opacity(bandOn ? 1 : 0.4)
+            ctx.fill(Path(CGRect(x: x0, y: 0, width: w, height: size.height)), with: .color(FP.purple.opacity(bandOn ? 0.14 : 0.05)))
+            let edge = FP.purple.opacity(bandOn ? 1 : 0.4)
             ctx.fill(Path(CGRect(x: x0, y: 0, width: 2, height: size.height)), with: .color(edge))
             ctx.fill(Path(CGRect(x: x0 + w - 2, y: 0, width: 2, height: size.height)), with: .color(edge))
             if !overview {
                 // Grab tabs, so it's obvious the edges can be dragged.
-                for ex in [x0, x0 + w] {
-                    let tab = CGRect(x: ex - 5, y: size.height / 2 - 14, width: 10, height: 28)
+                for ex in [x0 + 1, x0 + w - 1] {
+                    let tab = CGRect(x: ex - 5, y: mid - 14, width: 10, height: 28)
                     ctx.fill(Path(roundedRect: tab, cornerRadius: 3), with: .color(edge))
-                    ctx.fill(Path(CGRect(x: ex - 0.75, y: size.height / 2 - 8, width: 1.5, height: 16)), with: .color(.black.opacity(0.55)))
+                    ctx.fill(Path(CGRect(x: ex - 0.75, y: mid - 8, width: 1.5, height: 16)), with: .color(FP.dark2.opacity(0.8)))
                 }
             }
         }
 
         // Playhead.
-        ctx.fill(Path(CGRect(x: x(time) - 1, y: 0, width: 2, height: size.height)), with: .color(.white))
+        ctx.fill(Path(CGRect(x: x(time) - 1, y: 0, width: 2, height: size.height)), with: .color(FP.white))
     }
 }

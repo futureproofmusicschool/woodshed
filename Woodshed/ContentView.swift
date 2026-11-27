@@ -5,84 +5,136 @@ struct ContentView: View {
     @ObservedObject var library: Library
     @ObservedObject var fetcher: Fetcher
     @ObservedObject var player: Player
-    @State private var input = ""
     @State private var confirmDelete: Song?
 
     var body: some View {
-        NavigationSplitView {
-            VStack(alignment: .leading, spacing: 0) {
-                getBox.padding(12)
-                Divider()
-                List(selection: $model.selection) {
-                    ForEach(library.songs) { s in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.title).font(.body.weight(.medium)).lineLimit(1)
-                            HStack(spacing: 6) {
-                                Text(s.artist).lineLimit(1)
-                                Spacer(minLength: 4)
-                                if let bpm = s.bpm { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM") }
-                                Image(systemName: s.origin == "Spotify" ? "dot.radiowaves.left.and.right" : "play.rectangle")
-                            }
-                            .font(.caption).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 3)
-                        .tag(s.id)
-                        .contextMenu { Button("Move to Trash…", role: .destructive) { confirmDelete = s } }
-                    }
-                }
-                .listStyle(.sidebar)
-            }
-            .navigationSplitViewColumnWidth(min: 260, ideal: 300)
-        } detail: {
-            if model.song != nil {
-                SongView(model: model, player: player)
-            } else {
-                VStack(spacing: 10) {
-                    Image(systemName: "waveform").font(.system(size: 44)).foregroundStyle(.secondary)
-                    Text(model.openError ?? "Type a song name, or paste a Spotify or YouTube link, then press Get.")
-                        .foregroundStyle(model.openError == nil ? Color.secondary : Color.red)
-                        .multilineTextAlignment(.center).frame(maxWidth: 420)
-                    Text("Spotify links are recorded from the Spotify app in real time, muted. YouTube links and song names download in seconds.")
-                        .font(.caption).foregroundStyle(.tertiary).multilineTextAlignment(.center).frame(maxWidth: 420)
+        HStack(spacing: 0) {
+            Sidebar(model: model, library: library, fetcher: fetcher, confirmDelete: $confirmDelete)
+                .frame(width: 290)
+            Rectangle().fill(FP.borderSoft).frame(width: 1).ignoresSafeArea()
+            Group {
+                if model.song != nil {
+                    SongView(model: model, player: player)
+                } else {
+                    empty
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationTitle(model.song?.title ?? "Woodshed")
+        .background(FPBackground())
+        .foregroundStyle(FP.ink)
         .confirmationDialog("Move “\(confirmDelete?.title ?? "")” to the Trash?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
             Button("Move to Trash", role: .destructive) { if let s = confirmDelete { model.delete(s) }; confirmDelete = nil }
         } message: { Text("The audio file goes to the Trash, so you can still get it back from there.") }
     }
 
-    private var getBox: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                TextField("Song name, Spotify or YouTube link", text: $input)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(get)
-                Button("Get", action: get)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(fetcher.busy || input.trimmingCharacters(in: .whitespaces).isEmpty)
+    /// Empty state: a card, a short explanation, no action needed beyond the box on the left.
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: FP.s3) {
+            Text("Nothing loaded").fpHeading()
+            if let e = model.openError {
+                Text(e).fpSmall(FP.red)
+            } else {
+                Text("Type a song name, or paste a Spotify or YouTube link, then press Get.").fpSmall(FP.ink)
+                Text("Spotify links record from the Spotify app in real time, muted. YouTube links and song names download in seconds.").fpSmall()
             }
-            if fetcher.busy {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(fetcher.status ?? "Working…").font(.caption).lineLimit(2)
-                    HStack {
-                        if let p = fetcher.progress { ProgressView(value: p) } else { ProgressView().controlSize(.small) }
-                        Button("Cancel", action: fetcher.cancel).controlSize(.small)
+        }
+        .frame(maxWidth: 420, alignment: .leading)
+        .fpCard()
+    }
+}
+
+// MARK: Sidebar
+
+private struct Sidebar: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var library: Library
+    @ObservedObject var fetcher: Fetcher
+    @Binding var confirmDelete: Song?
+    @State private var input = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FP.s4) {
+            VStack(alignment: .leading, spacing: FP.s1) {
+                Text("Futureproof").fpKicker()
+                Text("Woodshed").fpTitle()
+            }
+            .padding(.top, 34)
+
+            VStack(alignment: .leading, spacing: FP.s2) {
+                HStack(spacing: FP.s2) {
+                    FPField(placeholder: "Song name, Spotify or YouTube link", text: $input, onSubmit: get)
+                    Button("Get", action: get)
+                        .buttonStyle(FPButton(kind: .primary, size: .md))
+                        .disabled(fetcher.busy || input.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if fetcher.busy {
+                    VStack(alignment: .leading, spacing: FP.s2) {
+                        Text(fetcher.status ?? "Working…").fpCaption(FP.ink).lineLimit(2)
+                        HStack(spacing: FP.s2) {
+                            FPProgress(value: fetcher.progress)
+                            Button("Cancel", action: fetcher.cancel).buttonStyle(FPButton(kind: .ghost))
+                        }
+                    }
+                }
+                if let e = fetcher.error {
+                    Text(e).fpCaption(FP.red).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Text("Library").fpKicker().padding(.top, FP.s2)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(library.songs) { s in
+                        SongRow(song: s, selected: model.selection == s.id)
+                            .onTapGesture { model.selection = s.id }
+                            .contextMenu { Button("Move to Trash…", role: .destructive) { confirmDelete = s } }
                     }
                 }
             }
-            if let e = fetcher.error {
-                Text(e).font(.caption).foregroundStyle(.red).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            if library.songs.isEmpty {
+                Text("Songs you get land here.").fpSmall()
             }
         }
+        .padding(.horizontal, FP.s4)
+        .padding(.bottom, FP.s4)
     }
 
     private func get() {
         fetcher.get(input)
-        if fetcher.busy { input = "" }
+        if fetcher.busy { input = ""; model.releaseFocus() }
     }
 }
+
+/// Active item = purple indicator and white text, never a filled purple block.
+private struct SongRow: View {
+    let song: Song
+    let selected: Bool
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: FP.s3) {
+            RoundedRectangle(cornerRadius: 1).fill(selected ? FP.purple : .clear).frame(width: 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(song.title).font(FP.satoshi(14, .bold)).foregroundStyle(selected ? FP.white : FP.ink).lineLimit(1)
+                HStack(spacing: FP.s2) {
+                    Text(song.artist).lineLimit(1)
+                    Spacer(minLength: FP.s1)
+                    if let bpm = song.bpm { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").monospacedDigit() }
+                    Text(song.origin)
+                }
+                .fpCaption()
+            }
+        }
+        .padding(.vertical, FP.s2)
+        .padding(.trailing, FP.s3)
+        .background(RoundedRectangle(cornerRadius: FP.radiusSm).fill(selected || hover ? FP.glass : .clear))
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+    }
+}
+
+// MARK: The song
 
 struct SongView: View {
     @ObservedObject var model: AppModel
@@ -94,30 +146,24 @@ struct SongView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FP.s4) {
                 header
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !player.isPlaying)) { _ in
-                    let _ = player.moves
-                    let t = player.time
-                    VStack(alignment: .leading, spacing: 8) {
-                        WaveView(peaks: player.peaks, duration: player.duration, window: 0...max(0.1, player.duration), time: t,
-                                 song: song, loop: player.loop, loopOn: player.loopOn, overview: true,
-                                 onSeek: player.seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) })
-                            .frame(height: 54)
-                        WaveView(peaks: player.peaks, duration: player.duration, window: zoomWindow(t), time: t,
-                                 song: song, loop: player.loop, loopOn: player.loopOn,
-                                 onSeek: player.seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) })
-                            .frame(height: 210)
-                        transport(t)
-                    }
+                waveCard
+                loopCard
+                HStack(alignment: .top, spacing: FP.s4) {
+                    speedCard
+                    filterCard
                 }
-                loopControls
-                HStack(alignment: .top, spacing: 36) { speedControl; filterControl }
-                Text("Keys: Space play/pause · L loop on/off · 1 2 4 8 loop that many bars · [ ] move loop · - = halve/double · ← → one bar · Return back to loop start. Drag on the waveform to loop any stretch (Option to skip snapping), then drag the loop edges to make it exact.")
-                    .font(.caption).foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                Text("Space starts and stops the loop. L loop on/off · 1 2 4 8 loop that many bars · [ ] move the loop · - = halve or double it · ← → one bar · Return back to the loop start. Drag across the waveform to loop any stretch (Option skips the grid), then drag the loop edges to make it exact.")
+                    .fpCaption()
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(22)
+            .padding(.horizontal, FP.s5)
+            .padding(.top, 34)
+            .padding(.bottom, FP.s5)
         }
+        .scrollIndicators(.never)
         .onAppear { bpmText = bpmString }
         .onChange(of: song.id) { bpmText = bpmString }
         .onChange(of: song.bpm) { bpmText = bpmString }
@@ -134,166 +180,218 @@ struct SongView: View {
     private var bpmString: String { song.bpm.map { $0.formatted(.number.precision(.fractionLength(0...2))) } ?? "" }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(song.title).font(.title.weight(.semibold)).lineLimit(1)
-                Text("\(song.artist) · \(song.origin) · \(clock(song.duration))").foregroundStyle(.secondary)
+        HStack(alignment: .bottom, spacing: FP.s5) {
+            VStack(alignment: .leading, spacing: FP.s1) {
+                Text("\(song.origin) · \(clock(song.duration))").fpKicker()
+                Text(song.title).fpTitle().lineLimit(1)
+                Text(song.artist).fpSmall()
             }
-            Spacer()
+            Spacer(minLength: 0)
             tempoBox
         }
     }
 
     private var tempoBox: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            HStack(spacing: 6) {
-                Text("BPM").foregroundStyle(.secondary)
-                TextField("", text: $bpmText).frame(width: 64).textFieldStyle(.roundedBorder)
-                    .onSubmit {
-                        if let v = Double(bpmText.replacingOccurrences(of: ",", with: ".")), (30...300).contains(v) { model.edit { $0.bpm = v } }
-                        else { bpmText = bpmString }
-                    }
-                Button("½") { model.edit { s in s.bpm = s.bpm.map { $0 / 2 } } }.help("Half tempo")
-                Button("×2") { model.edit { s in s.bpm = s.bpm.map { $0 * 2 } } }.help("Double tempo")
+        VStack(alignment: .trailing, spacing: FP.s2) {
+            HStack(spacing: FP.s2) {
+                Text("BPM").fpKicker()
+                FPField(placeholder: "—", text: $bpmText, height: 32, onSubmit: {
+                    if let v = Double(bpmText.replacingOccurrences(of: ",", with: ".")), (30...300).contains(v) { model.edit { $0.bpm = v } }
+                    else { bpmText = bpmString }
+                    model.releaseFocus()
+                })
+                .frame(width: 72)
+                Button("½") { model.edit { s in s.bpm = s.bpm.map { $0 / 2 } } }.buttonStyle(FPButton(size: .icon)).help("Half tempo")
+                Button("×2") { model.edit { s in s.bpm = s.bpm.map { $0 * 2 } } }.buttonStyle(FPButton(size: .icon)).help("Double tempo")
             }
-            HStack(spacing: 6) {
-                Text("Grid").foregroundStyle(.secondary)
-                Button { model.edit { $0.downbeat -= 0.005 } } label: { Image(systemName: "chevron.left") }.help("Nudge the grid 5 ms earlier")
-                Button { model.edit { $0.downbeat += 0.005 } } label: { Image(systemName: "chevron.right") }.help("Nudge the grid 5 ms later")
-                Text("Beat 1").foregroundStyle(.secondary).padding(.leading, 6)
-                Button { model.edit { s in s.downbeat -= s.beatSeconds ?? 0 } } label: { Image(systemName: "chevron.left") }.help("Bar lines one beat earlier")
-                Button { model.edit { s in s.downbeat += s.beatSeconds ?? 0 } } label: { Image(systemName: "chevron.right") }.help("Bar lines one beat later")
+            HStack(spacing: FP.s1) {
+                Text("Grid").fpCaption()
+                Button { model.edit { $0.downbeat -= 0.005 } } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Nudge the grid 5 ms earlier")
+                Button { model.edit { $0.downbeat += 0.005 } } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Nudge the grid 5 ms later")
+                Text("Beat 1").fpCaption().padding(.leading, FP.s2)
+                Button { model.edit { s in s.downbeat -= s.beatSeconds ?? 0 } } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Bar lines one beat earlier")
+                Button { model.edit { s in s.downbeat += s.beatSeconds ?? 0 } } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Bar lines one beat later")
                 Button("Bar 1 here") {
                     let t = player.time
                     model.edit { s in s.downbeat = s.nearestBeat(t) }
-                }.help("Make the beat nearest the playhead the start of bar 1")
+                }
+                .buttonStyle(FPButton()).help("Make the beat nearest the playhead the start of bar 1")
+                .padding(.leading, FP.s2)
             }
             .disabled(song.bpm == nil)
             if song.bpm == nil {
-                Text("No steady tempo found. Type the BPM to get a grid.").font(.caption).foregroundStyle(.orange)
+                Text("No steady tempo found. Type the BPM to get a grid.").fpCaption(FP.amber)
             } else if song.tempoIsShaky {
-                Text("Tempo is a guess. Check the grid against the kick.").font(.caption).foregroundStyle(.orange)
+                Text("Tempo is a guess. Check the grid against the drums.").fpCaption(FP.amber)
             }
         }
-        .controlSize(.small)
     }
 
-    // MARK: Transport
+    // MARK: Waveform and transport
+
+    private var waveCard: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !player.isPlaying)) { _ in
+            let _ = player.moves
+            let t = player.time
+            VStack(alignment: .leading, spacing: FP.s3) {
+                FPScreen(caption: "Whole song") {
+                    WaveView(left: player.peaksL, right: player.peaksR, duration: player.duration, window: 0...max(0.1, player.duration), time: t,
+                             song: song, loop: player.loop, loopOn: player.loopOn, overview: true,
+                             onSeek: seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) })
+                        .frame(height: 52)
+                }
+                FPScreen(caption: "Close up") {
+                    HStack(spacing: FP.s2) {
+                        Text("Zoom").font(FP.satoshi(9, .bold)).tracking(1).textCase(.uppercase).foregroundStyle(FP.dim)
+                        FPFader(value: Binding(get: { -log2(zoomSeconds) }, set: { zoomSeconds = pow(2, -$0) }), range: -log2(120.0)...(-log2(3.0)))
+                            .frame(width: 120)
+                        Text("\(Int(zoomSeconds)) s").font(FP.satoshi(10, .medium)).monospacedDigit().foregroundStyle(FP.ink).frame(width: 34, alignment: .trailing)
+                    }
+                } content: {
+                    WaveView(left: player.peaksL, right: player.peaksR, duration: player.duration, window: zoomWindow(t), time: t,
+                             song: song, loop: player.loop, loopOn: player.loopOn,
+                             onSeek: seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) })
+                        .frame(height: 220)
+                }
+                transport(t)
+            }
+            .fpCard()
+        }
+    }
+
+    private func seek(_ t: Double) {
+        model.releaseFocus()
+        player.seek(t)
+    }
 
     private func transport(_ t: Double) -> some View {
-        HStack(spacing: 14) {
-            Button(action: player.toggle) {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.title2).frame(width: 46, height: 34)
+        HStack(spacing: FP.s3) {
+            Button(action: model.togglePlay) {
+                Image(systemName: player.isPlaying ? "stop.fill" : "play.fill").font(.system(size: 16, weight: .bold)).frame(width: 22)
             }
-            .buttonStyle(.borderedProminent).tint(Palette.ahead)
-            Button(action: player.toLoopStart) { Image(systemName: "backward.end.fill") }.help("Back to the loop start (or the top)")
+            .buttonStyle(FPButton(kind: .primary, size: .md))
+            .help("Play / stop (Space)")
+            Button(action: player.toLoopStart) { Image(systemName: "backward.end.fill") }
+                .buttonStyle(FPButton(size: .icon)).help("Back to the loop start (Return)")
             if let pos = song.position(t) {
-                Text("Bar \(pos.bar) · \(pos.beat)").font(.system(.title3, design: .monospaced))
+                Text("Bar \(pos.bar) · \(pos.beat)").font(FP.satoshi(18, .bold)).monospacedDigit().foregroundStyle(FP.white)
             }
-            Text("\(clock(t, tenths: true)) / \(clock(player.duration))").font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+            Text("\(clock(t, tenths: true)) / \(clock(player.duration))").font(FP.satoshi(14, .medium)).monospacedDigit().foregroundStyle(FP.dim)
             Spacer()
-            Text("Zoom").foregroundStyle(.secondary)
-            Slider(value: Binding(get: { -log2(zoomSeconds) }, set: { zoomSeconds = pow(2, -$0) }), in: -log2(120.0)...(-log2(3.0)))
-                .frame(width: 140)
-            Text("\(Int(zoomSeconds)) s").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 36, alignment: .leading)
         }
     }
 
     // MARK: Loops
 
-    private var loopControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Toggle("Loop", isOn: Binding(get: { player.loopOn }, set: { player.setLoopOn($0) }))
-                    .toggleStyle(.button).tint(Palette.loop).disabled(player.loop == nil)
-                Text("Bars").foregroundStyle(.secondary).padding(.leading, 6)
-                ForEach([1, 2, 4, 8, 16], id: \.self) { n in
-                    Button("\(n)") { model.loopBars(n) }.disabled(song.bpm == nil)
-                }
-                Divider().frame(height: 18)
-                Button("½") { model.resizeLoop(0.5) }.help("Halve the loop")
-                Button("×2") { model.resizeLoop(2) }.help("Double the loop")
-                Button { model.shiftLoop(-1) } label: { Image(systemName: "arrow.left.to.line") }.help("Move the loop back by its length")
-                Button { model.shiftLoop(1) } label: { Image(systemName: "arrow.right.to.line") }.help("Move the loop on by its length")
-                Divider().frame(height: 18)
-                Button("Save loop", action: model.saveLoop).disabled(player.loop == nil)
-                Button("Clear") { player.setLoop(nil) }.disabled(player.loop == nil)
+    private var loopCard: some View {
+        VStack(alignment: .leading, spacing: FP.s3) {
+            HStack {
+                Text("Loop").fpKicker()
                 Spacer()
                 if let l = player.loop {
-                    Text("\(song.loopName(l)) · \(String(format: "%.2f", l.upperBound - l.lowerBound)) s").font(.callout).foregroundStyle(.secondary)
+                    Text("\(song.loopName(l)) · \(String(format: "%.2f", l.upperBound - l.lowerBound)) s").fpCaption(FP.ink).monospacedDigit()
+                    Button("Save loop", action: model.saveLoop).buttonStyle(FPButton()).padding(.leading, FP.s2)
+                    Button("Clear") { player.setLoop(nil) }.buttonStyle(FPButton(kind: .ghost))
                 }
             }
-            .disabled(player.peaks.isEmpty)
-            if player.loop != nil {
-                HStack(spacing: 6) {
-                    Text("Fine-tune").foregroundStyle(.secondary)
-                    Text("Start").foregroundStyle(.secondary).padding(.leading, 4)
-                    Button { model.nudgeLoop(start: -0.01) } label: { Image(systemName: "chevron.left") }.help("Loop start 10 ms earlier")
-                    Button { model.nudgeLoop(start: 0.01) } label: { Image(systemName: "chevron.right") }.help("Loop start 10 ms later")
-                    Text("End").foregroundStyle(.secondary).padding(.leading, 8)
-                    Button { model.nudgeLoop(end: -0.01) } label: { Image(systemName: "chevron.left") }.help("Loop end 10 ms earlier")
-                    Button { model.nudgeLoop(end: 0.01) } label: { Image(systemName: "chevron.right") }.help("Loop end 10 ms later")
-                    Text("Drag the yellow edges on the waveform, or nudge 10 ms at a time. Shift-drag snaps to the beat.")
-                        .font(.caption).foregroundStyle(.tertiary).padding(.leading, 8)
+            HStack(spacing: FP.s2) {
+                Button(player.loopOn ? "Loop on" : "Loop off") { player.setLoopOn(!player.loopOn) }
+                    .buttonStyle(FPButton(active: player.loopOn)).disabled(player.loop == nil).help("L")
+                divider
+                Text("Bars").fpCaption().fixedSize()
+                ForEach([1, 2, 4, 8, 16], id: \.self) { n in
+                    Button("\(n)") { model.loopBars(n) }.buttonStyle(FPButton(size: .icon)).disabled(song.bpm == nil)
                 }
-                .controlSize(.small)
+                divider
+                Button("½") { model.resizeLoop(0.5) }.buttonStyle(FPButton(size: .icon)).help("Halve the loop (-)")
+                Button("×2") { model.resizeLoop(2) }.buttonStyle(FPButton(size: .icon)).help("Double the loop (=)")
+                Button { model.shiftLoop(-1) } label: { Image(systemName: "arrow.left.to.line") }.buttonStyle(FPButton(size: .icon)).help("Move the loop back by its length ([)")
+                Button { model.shiftLoop(1) } label: { Image(systemName: "arrow.right.to.line") }.buttonStyle(FPButton(size: .icon)).help("Move the loop on by its length (])")
+                Spacer(minLength: 0)
+            }
+            .disabled(player.peaksL.isEmpty)
+            if player.loop != nil {
+                HStack(spacing: FP.s1) {
+                    Text("Fine-tune").fpCaption().padding(.trailing, FP.s2)
+                    Text("Start").fpCaption()
+                    Button { model.nudgeLoop(start: -0.01) } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop start 10 ms earlier")
+                    Button { model.nudgeLoop(start: 0.01) } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop start 10 ms later")
+                    Text("End").fpCaption().padding(.leading, FP.s3)
+                    Button { model.nudgeLoop(end: -0.01) } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop end 10 ms earlier")
+                    Button { model.nudgeLoop(end: 0.01) } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop end 10 ms later")
+                    Text("Drag the purple edges on the waveform, or nudge 10 ms at a time. Shift-drag snaps to the beat.")
+                        .fpCaption().padding(.leading, FP.s3).lineLimit(2)
+                }
             }
             if !song.loops.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(song.loops) { l in
-                            let active = player.loop.map { abs($0.lowerBound - l.start) < 0.01 && abs($0.upperBound - l.end) < 0.01 } ?? false
-                            Button(l.name) { player.setLoop(l.start...l.end) }
-                                .buttonStyle(.bordered).tint(active ? Palette.loop : nil)
-                                .contextMenu { Button("Delete", role: .destructive) { model.edit { $0.loops.removeAll { $0.id == l.id } } } }
+                VStack(alignment: .leading, spacing: FP.s2) {
+                    Text("Saved").fpKicker()
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: FP.s2) {
+                            ForEach(song.loops) { l in
+                                let active = player.loop.map { abs($0.lowerBound - l.start) < 0.01 && abs($0.upperBound - l.end) < 0.01 } ?? false
+                                Button(l.name) { player.setLoop(l.start...l.end) }
+                                    .buttonStyle(FPButton(active: active))
+                                    .contextMenu { Button("Delete", role: .destructive) { model.edit { $0.loops.removeAll { $0.id == l.id } } } }
+                            }
                         }
                     }
                 }
             }
         }
-        .controlSize(.regular)
+        .fpCard()
     }
+
+    private var divider: some View { Rectangle().fill(FP.borderSoft).frame(width: 1, height: 20).padding(.horizontal, FP.s1) }
 
     // MARK: Speed and filter
 
-    private var speedControl: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Speed").font(.headline)
-                Text("\(Int((player.speed * 100).rounded()))%").font(.headline.monospacedDigit())
-                if let bpm = song.bpm, abs(player.speed - 1) > 0.001 {
-                    Text("(\(String(format: "%.1f", bpm * player.speed)) BPM, same pitch)").foregroundStyle(.secondary)
-                }
+    private var speedCard: some View {
+        VStack(alignment: .leading, spacing: FP.s3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Speed").fpKicker()
+                Spacer()
+                Text("\(Int((player.speed * 100).rounded()))%").font(FP.satoshi(18, .bold)).monospacedDigit().foregroundStyle(FP.white)
             }
-            Slider(value: $player.speed, in: 0.25...1.25, step: 0.01).frame(width: 300)
-            HStack(spacing: 6) {
+            FPFader(value: $player.speed, range: 0.25...1.25, step: 0.01, detent: 1)
+            HStack(spacing: FP.s2) {
                 ForEach([0.5, 0.6, 0.75, 0.85, 0.9, 1.0], id: \.self) { v in
-                    Button("\(Int(v * 100))") { player.speed = v }.controlSize(.small)
+                    Button("\(Int(v * 100))") { player.speed = v }
+                        .buttonStyle(FPButton(active: abs(player.speed - v) < 0.001))
                 }
             }
+            Text(song.bpm.map { abs(player.speed - 1) > 0.001 ? "\(String(format: "%.1f", $0 * player.speed)) BPM, same pitch" : "Original speed" } ?? "Pitch stays put at any speed")
+                .fpCaption()
         }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .fpCard()
+        .frame(maxWidth: .infinity)
     }
 
-    private var filterControl: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private var filterCard: some View {
+        VStack(alignment: .leading, spacing: FP.s3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Filter").fpKicker()
+                Spacer()
+                Text(Filter.label(player.filter)).font(FP.satoshi(14, .bold))
+                    .foregroundStyle(abs(player.filter - 0.5) < Filter.deadZone ? FP.dim : FP.purple)
+            }
+            FPFader(value: $player.filter, range: 0...1, detent: 0.5)
             HStack {
-                Text("Filter").font(.headline)
-                Text(Filter.label(player.filter)).foregroundStyle(abs(player.filter - 0.5) < Filter.deadZone ? .secondary : Palette.loop)
+                Text("Low-pass").fpCaption()
+                Spacer()
+                Text("High-pass").fpCaption()
             }
-            Slider(value: $player.filter, in: 0...1) {
-                EmptyView()
-            } minimumValueLabel: {
-                Text("Low-pass").font(.caption)
-            } maximumValueLabel: {
-                Text("High-pass").font(.caption)
+            HStack(spacing: FP.s2) {
+                Button("Open") { player.filter = 0.5 }.buttonStyle(FPButton(active: abs(player.filter - 0.5) < Filter.deadZone))
+                Button("Cut the bass") { player.filter = 0.70 }.buttonStyle(FPButton(active: abs(player.filter - 0.70) < 0.001))
+                    .help("High-pass around 150 Hz: takes the bass out so you can play it yourself")
+                Button("Bass only") { player.filter = 0.12 }.buttonStyle(FPButton(active: abs(player.filter - 0.12) < 0.001))
+                    .help("Low-pass around 250 Hz: hear just the bass line")
             }
-            .frame(width: 340)
-            HStack(spacing: 6) {
-                Button("Open") { player.filter = 0.5 }
-                Button("Cut the bass") { player.filter = 0.70 }.help("High-pass around 150 Hz: takes the bass out so you can play it yourself")
-                Button("Bass only") { player.filter = 0.12 }.help("Low-pass around 250 Hz: hear just the bass line")
-            }
-            .controlSize(.small)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .fpCard()
+        .frame(maxWidth: .infinity)
     }
 }

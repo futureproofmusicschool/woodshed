@@ -5,13 +5,15 @@ import SwiftUI
 struct WoodshedApp: App {
     @StateObject private var model = AppModel()
 
+    init() { FP.registerFonts() }
+
     var body: some Scene {
         WindowGroup {
             ContentView(model: model, library: model.library, fetcher: model.fetcher, player: model.player)
                 .frame(minWidth: 1040, minHeight: 680)
                 .preferredColorScheme(.dark)
         }
-        .windowToolbarStyle(.unified(showsTitle: true))
+        .windowStyle(.hiddenTitleBar)
     }
 }
 
@@ -46,10 +48,28 @@ struct WoodshedApp: App {
             player.filter = s.filter
             song = s
             openError = nil
+            releaseFocus()
         } catch {
             song = nil
             openError = "Couldn't open “\(s.title)”: \(error.localizedDescription)"
         }
+    }
+
+    /// Space plays and stops. Stopping with a loop on goes back to the loop start, so the next
+    /// press always starts the loop from the top.
+    func togglePlay() {
+        releaseFocus()
+        if player.isPlaying {
+            player.pause()
+            if player.loopOn { player.toLoopStart() }
+        } else {
+            player.play()
+        }
+    }
+
+    /// Takes the keyboard away from any text box, so Space and the other keys reach the player.
+    func releaseFocus() {
+        NSApp.keyWindow?.makeFirstResponder(nil)
     }
 
     func edit(_ change: (inout Song) -> Void) {
@@ -120,10 +140,17 @@ struct WoodshedApp: App {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             MainActor.assumeIsolated {
                 guard let self, self.song != nil else { return e }
-                if NSApp.keyWindow?.firstResponder is NSText { return e }
                 if !e.modifierFlags.intersection([.command, .control, .option]).isEmpty { return e }
+                // Typing in a text box: leave every key alone, except Space in an empty box
+                // (a leading space is never what you meant) and Escape, which leaves the box.
+                if let text = NSApp.keyWindow?.firstResponder as? NSText {
+                    if e.keyCode == 53 { self.releaseFocus(); return nil }
+                    guard e.keyCode == 49, text.string.trimmingCharacters(in: .whitespaces).isEmpty else { return e }
+                    self.togglePlay()
+                    return nil
+                }
                 switch e.keyCode {
-                case 49: self.player.toggle(); return nil              // space
+                case 49: self.togglePlay(); return nil                // space
                 case 123: self.stepBar(-1); return nil                // left
                 case 124: self.stepBar(1); return nil                 // right
                 case 36: self.player.toLoopStart(); return nil        // return

@@ -49,8 +49,9 @@ enum Filter {
     private(set) var totalFrames: AVAudioFramePosition = 0
     var duration: Double { Double(totalFrames) / sampleRate }
 
-    /// Peak level, 100 per second, scaled so the loudest is 1.
-    @Published private(set) var peaks: [Float] = []
+    /// Peak level per channel, 100 per second, scaled so the loudest is 1. Mono files fill both.
+    @Published private(set) var peaksL: [Float] = []
+    @Published private(set) var peaksR: [Float] = []
     @Published private(set) var isPlaying = false
     @Published private(set) var loop: ClosedRange<Double>?
     @Published private(set) var loopOn = false
@@ -93,7 +94,7 @@ enum Filter {
         buffer = buf
         sampleRate = fmt.sampleRate
         totalFrames = AVAudioFramePosition(buf.frameLength)
-        peaks = Self.peaks(buf)
+        (peaksL, peaksR) = Self.peaks(buf)
         heldFrame = 0
         loop = nil
         loopOn = false
@@ -239,22 +240,28 @@ enum Filter {
         for i in 2..<4 { eq.bands[i].frequency = Float(c.highPass); eq.bands[i].bypass = c.highPass <= 15.01 }
     }
 
-    private static func peaks(_ buf: AVAudioPCMBuffer) -> [Float] {
+    private static func peaks(_ buf: AVAudioPCMBuffer) -> ([Float], [Float]) {
         let n = Int(buf.frameLength), step = max(1, Int(buf.format.sampleRate / 100))
         let count = (n + step - 1) / step
-        var out = [Float](repeating: 0, count: count)
-        guard let data = buf.floatChannelData else { return out }
-        for ch in 0..<Int(buf.format.channelCount) {
+        guard let data = buf.floatChannelData else { return ([], []) }
+        func channel(_ ch: Int) -> [Float] {
+            var out = [Float](repeating: 0, count: count)
             for i in 0..<count {
                 let s = i * step, len = min(step, n - s)
-                var m: Float = 0
-                vDSP_maxmgv(data[ch] + s, 1, &m, vDSP_Length(len))
-                out[i] = max(out[i], m)
+                vDSP_maxmgv(data[ch] + s, 1, &out[i], vDSP_Length(len))
             }
+            return out
         }
-        var top: Float = 0
-        vDSP_maxv(out, 1, &top, vDSP_Length(count))
-        if top > 0 { var k = 1 / top; vDSP_vsmul(out, 1, &k, &out, 1, vDSP_Length(count)) }
-        return out
+        let l = channel(0), r = buf.format.channelCount > 1 ? channel(1) : l
+        var top: Float = 0, tr: Float = 0
+        vDSP_maxv(l, 1, &top, vDSP_Length(count))
+        vDSP_maxv(r, 1, &tr, vDSP_Length(count))
+        top = max(top, tr)
+        guard top > 0 else { return (l, r) }
+        var k = 1 / top
+        var nl = l, nr = r
+        vDSP_vsmul(l, 1, &k, &nl, 1, vDSP_Length(count))
+        vDSP_vsmul(r, 1, &k, &nr, 1, vDSP_Length(count))
+        return (nl, nr)
     }
 }
