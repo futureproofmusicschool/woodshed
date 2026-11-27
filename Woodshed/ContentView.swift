@@ -102,18 +102,18 @@ struct SongView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         WaveView(peaks: player.peaks, duration: player.duration, window: 0...max(0.1, player.duration), time: t,
                                  song: song, loop: player.loop, loopOn: player.loopOn, overview: true,
-                                 onSeek: player.seek, onLoop: { player.setLoop($0) })
+                                 onSeek: player.seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) })
                             .frame(height: 54)
                         WaveView(peaks: player.peaks, duration: player.duration, window: zoomWindow(t), time: t,
                                  song: song, loop: player.loop, loopOn: player.loopOn,
-                                 onSeek: player.seek, onLoop: { player.setLoop($0) })
+                                 onSeek: player.seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) })
                             .frame(height: 210)
                         transport(t)
                     }
                 }
                 loopControls
                 HStack(alignment: .top, spacing: 36) { speedControl; filterControl }
-                Text("Keys: Space play/pause · L loop on/off · 1 2 4 8 loop that many bars · [ ] move loop · - = halve/double · ← → one bar · Return back to loop start. Drag on the waveform to loop any stretch (Option to skip snapping).")
+                Text("Keys: Space play/pause · L loop on/off · 1 2 4 8 loop that many bars · [ ] move loop · - = halve/double · ← → one bar · Return back to loop start. Drag on the waveform to loop any stretch (Option to skip snapping), then drag the loop edges to make it exact.")
                     .font(.caption).foregroundStyle(.tertiary)
             }
             .padding(22)
@@ -224,6 +224,20 @@ struct SongView: View {
                 }
             }
             .disabled(player.peaks.isEmpty)
+            if player.loop != nil {
+                HStack(spacing: 6) {
+                    Text("Fine-tune").foregroundStyle(.secondary)
+                    Text("Start").foregroundStyle(.secondary).padding(.leading, 4)
+                    Button { model.nudgeLoop(start: -0.01) } label: { Image(systemName: "chevron.left") }.help("Loop start 10 ms earlier")
+                    Button { model.nudgeLoop(start: 0.01) } label: { Image(systemName: "chevron.right") }.help("Loop start 10 ms later")
+                    Text("End").foregroundStyle(.secondary).padding(.leading, 8)
+                    Button { model.nudgeLoop(end: -0.01) } label: { Image(systemName: "chevron.left") }.help("Loop end 10 ms earlier")
+                    Button { model.nudgeLoop(end: 0.01) } label: { Image(systemName: "chevron.right") }.help("Loop end 10 ms later")
+                    Text("Drag the yellow edges on the waveform, or nudge 10 ms at a time. Shift-drag snaps to the beat.")
+                        .font(.caption).foregroundStyle(.tertiary).padding(.leading, 8)
+                }
+                .controlSize(.small)
+            }
             if !song.loops.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {

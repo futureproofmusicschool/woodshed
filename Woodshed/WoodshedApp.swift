@@ -95,6 +95,14 @@ struct WoodshedApp: App {
         if player.loopOn { player.toLoopStart() }
     }
 
+    /// Moves one loop edge by a small step, keeping the loop at least 50 ms long.
+    func nudgeLoop(start ds: Double = 0, end de: Double = 0) {
+        guard let l = player.loop else { return }
+        let a = max(0, min(l.lowerBound + ds, l.upperBound + de - 0.05))
+        let b = min(player.duration, max(l.upperBound + de, a + 0.05))
+        player.setLoop(a...b, on: player.loopOn)
+    }
+
     func saveLoop() {
         guard let l = player.loop, let s = song else { return }
         guard !s.loops.contains(where: { abs($0.start - l.lowerBound) < 0.01 && abs($0.end - l.upperBound) < 0.01 }) else { return }
