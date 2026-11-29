@@ -140,15 +140,24 @@ struct WoodshedApp: App {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             MainActor.assumeIsolated {
                 guard let self, self.song != nil else { return e }
-                if !e.modifierFlags.intersection([.command, .control, .option]).isEmpty { return e }
+                let mods = e.modifierFlags.intersection([.command, .control, .option, .shift])
+                if !mods.intersection([.command, .control]).isEmpty { return e }
                 // Typing in a text box: leave every key alone, except Space in an empty box
                 // (a leading space is never what you meant) and Escape, which leaves the box.
                 if let text = NSApp.keyWindow?.firstResponder as? NSText {
                     if e.keyCode == 53 { self.releaseFocus(); return nil }
-                    guard e.keyCode == 49, text.string.trimmingCharacters(in: .whitespaces).isEmpty else { return e }
+                    guard e.keyCode == 49, mods.isEmpty, text.string.trimmingCharacters(in: .whitespaces).isEmpty else { return e }
                     self.togglePlay()
                     return nil
                 }
+                // Loop edges: Shift + arrows move the start, Option + arrows move the end, 10 ms per
+                // press (hold to keep going).
+                if e.keyCode == 123 || e.keyCode == 124, mods == .shift || mods == .option {
+                    let step = e.keyCode == 123 ? -0.01 : 0.01
+                    if mods == .shift { self.nudgeLoop(start: step) } else { self.nudgeLoop(end: step) }
+                    return nil
+                }
+                if mods.contains(.option) { return e }
                 switch e.keyCode {
                 case 49: self.togglePlay(); return nil                // space
                 case 123: self.stepBar(-1); return nil                // left

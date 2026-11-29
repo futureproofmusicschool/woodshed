@@ -314,12 +314,12 @@ struct SongView: View {
                 HStack(spacing: FP.s1) {
                     Text("Fine-tune").fpCaption().padding(.trailing, FP.s2)
                     Text("Start").fpCaption()
-                    Button { model.nudgeLoop(start: -0.01) } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop start 10 ms earlier")
-                    Button { model.nudgeLoop(start: 0.01) } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop start 10 ms later")
+                    Button { model.nudgeLoop(start: -0.01) } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop start 10 ms earlier (Shift ←)")
+                    Button { model.nudgeLoop(start: 0.01) } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop start 10 ms later (Shift →)")
                     Text("End").fpCaption().padding(.leading, FP.s3)
-                    Button { model.nudgeLoop(end: -0.01) } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop end 10 ms earlier")
-                    Button { model.nudgeLoop(end: 0.01) } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop end 10 ms later")
-                    Text("Drag the purple edges on the waveform, or nudge 10 ms at a time. Shift-drag snaps to the beat.")
+                    Button { model.nudgeLoop(end: -0.01) } label: { Image(systemName: "chevron.left") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop end 10 ms earlier (Option ←)")
+                    Button { model.nudgeLoop(end: 0.01) } label: { Image(systemName: "chevron.right") }.buttonStyle(FPButton(kind: .ghost, size: .icon)).help("Loop end 10 ms later (Option →)")
+                    Text("Drag the purple edges, or nudge 10 ms: Shift ←/→ for the start, Option ←/→ for the end. Shift-drag snaps to the beat.")
                         .fpCaption().padding(.leading, FP.s3).lineLimit(2)
                 }
             }
