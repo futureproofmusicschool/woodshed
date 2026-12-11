@@ -5,7 +5,8 @@ import SwiftUI
 /// A stretch of the song's waveform with the beat grid, the loop and the playhead.
 /// Click to jump. Drag across it to make a loop (snaps to beats; hold Option to place it freely).
 /// Grab a loop edge to move just that edge: free by default, since live drummers drift off any
-/// grid; hold Shift to snap it to the nearest beat.
+/// grid; hold Shift to snap it to the nearest beat. Where panning is on, hold Command and drag
+/// to slide the view along the song, as in Ableton Live.
 struct WaveView: View {
     let left: [Float]
     let right: [Float]
@@ -22,12 +23,17 @@ struct WaveView: View {
     var onLoop: (ClosedRange<Double>) -> Void
     /// An existing loop with one edge moved.
     var onAdjust: (ClosedRange<Double>) -> Void
+    /// Command-drag slides the view: the new start of the window, and whether the drag is over.
+    var onPan: ((Double, Bool) -> Void)? = nil
 
-    private enum Drag { case newLoop(from: Double), start, end }
+    private enum Drag { case newLoop(from: Double), start, end, pan(from: Double) }
     @State private var drag: Drag?
     @State private var dragTo: Double?
     /// The view holds still while dragging, so a following playhead can't scroll it away.
     @State private var frozen: ClosedRange<Double>?
+    /// Pointer over the view at this x, for showing the hand when Command goes down without a move.
+    @State private var hoverX: CGFloat?
+    @State private var flagsMonitor: Any?
 
     /// How close (points) the pointer must be to grab a loop edge.
     private static let grab: CGFloat = 7
@@ -38,20 +44,42 @@ struct WaveView: View {
             Canvas { ctx, size in draw(ctx, size) }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
-                    if case .active(let p) = phase, edge(at: p.x, w) != nil { NSCursor.resizeLeftRight.set() } else { NSCursor.arrow.set() }
+                    if case .active(let p) = phase { hoverX = p.x } else { hoverX = nil }
+                    updateCursor(w)
+                }
+                .onAppear {
+                    guard onPan != nil, flagsMonitor == nil else { return }
+                    flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { e in
+                        updateCursor(w)
+                        return e
+                    }
+                }
+                .onDisappear {
+                    if let m = flagsMonitor { NSEvent.removeMonitor(m); flagsMonitor = nil }
                 }
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         if drag == nil {
-                            frozen = window
-                            drag = edge(at: v.startLocation.x, w) ?? .newLoop(from: at(v.startLocation.x, w))
+                            if onPan != nil, NSEvent.modifierFlags.contains(.command) {
+                                drag = .pan(from: window.lowerBound)
+                                NSCursor.closedHand.set()
+                            } else {
+                                frozen = window
+                                drag = edge(at: v.startLocation.x, w) ?? .newLoop(from: at(v.startLocation.x, w))
+                            }
+                        }
+                        if case .pan(let from)? = drag {
+                            onPan?(from - span * Double(v.translation.width / max(1, w)), false)
+                            return
                         }
                         dragTo = at(v.location.x, w)
                     }
                     .onEnded { v in
-                        defer { drag = nil; dragTo = nil; frozen = nil }
+                        defer { drag = nil; dragTo = nil; frozen = nil; updateCursor(w) }
                         let moved = abs(v.translation.width) >= 4
                         switch drag {
+                        case .pan(let from)?:
+                            onPan?(from - span * Double(v.translation.width / max(1, w)), true)
                         case .start?, .end?:
                             if moved, let r = provisional { onAdjust(r) }
                             else if !moved { onSeek(at(v.location.x, w)) }
@@ -64,6 +92,15 @@ struct WaveView: View {
                         }
                     })
         }
+    }
+
+    /// Open hand with Command held over a pannable view, closed while panning, resize arrows over a loop edge.
+    private func updateCursor(_ width: CGFloat) {
+        if case .pan? = drag { NSCursor.closedHand.set(); return }
+        guard drag == nil, let x = hoverX else { return }
+        if onPan != nil, NSEvent.modifierFlags.contains(.command) { NSCursor.openHand.set() }
+        else if edge(at: x, width) != nil { NSCursor.resizeLeftRight.set() }
+        else { NSCursor.arrow.set() }
     }
 
     private var shown: ClosedRange<Double> { frozen ?? window }
@@ -86,6 +123,8 @@ struct WaveView: View {
         guard let drag, let t = dragTo else { return nil }
         let snap = NSEvent.modifierFlags.contains(.shift)
         switch drag {
+        case .pan:
+            return nil
         case .newLoop(let from):
             return abs(t - from) > 0.02 ? min(from, t)...max(from, t) : nil
         case .start:

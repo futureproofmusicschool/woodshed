@@ -5,11 +5,10 @@ struct ContentView: View {
     @ObservedObject var library: Library
     @ObservedObject var fetcher: Fetcher
     @ObservedObject var player: Player
-    @State private var confirmDelete: Song?
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(model: model, library: library, fetcher: fetcher, confirmDelete: $confirmDelete)
+            Sidebar(model: model, library: library, fetcher: fetcher)
                 .frame(width: 290)
             Rectangle().fill(FP.borderSoft).frame(width: 1).ignoresSafeArea()
             Group {
@@ -23,8 +22,8 @@ struct ContentView: View {
         }
         .background(FPBackground())
         .foregroundStyle(FP.ink)
-        .confirmationDialog("Move “\(confirmDelete?.title ?? "")” to the Trash?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
-            Button("Move to Trash", role: .destructive) { if let s = confirmDelete { model.delete(s) }; confirmDelete = nil }
+        .confirmationDialog("Delete “\(model.confirmDelete?.title ?? "")”?", isPresented: Binding(get: { model.confirmDelete != nil }, set: { if !$0 { model.confirmDelete = nil } })) {
+            Button("Move to Trash", role: .destructive) { if let s = model.confirmDelete { model.delete(s) }; model.confirmDelete = nil }
         } message: { Text("The audio file goes to the Trash, so you can still get it back from there.") }
     }
 
@@ -50,7 +49,6 @@ private struct Sidebar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: Library
     @ObservedObject var fetcher: Fetcher
-    @Binding var confirmDelete: Song?
     @State private var input = ""
 
     var body: some View {
@@ -87,13 +85,17 @@ private struct Sidebar: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(library.songs) { s in
                         SongRow(song: s, selected: model.selection == s.id)
-                            .onTapGesture { model.selection = s.id }
-                            .contextMenu { Button("Move to Trash…", role: .destructive) { confirmDelete = s } }
+                            // A Control-click is for the menu, not for opening the song: opening it
+                            // reloads the player and redraws the list under the menu.
+                            .onTapGesture { if !NSEvent.modifierFlags.contains(.control) { model.selection = s.id } }
+                            .contextMenu { Button("Delete…", role: .destructive) { model.confirmDelete = s } }
                     }
                 }
             }
             if library.songs.isEmpty {
                 Text("Songs you get land here.").fpSmall()
+            } else {
+                Text("Control-click a song, or press Delete, to remove it.").fpCaption()
             }
         }
         .padding(.horizontal, FP.s4)
@@ -141,6 +143,10 @@ struct SongView: View {
     @ObservedObject var player: Player
     @State private var zoomSeconds: Double = 16
     @State private var bpmText = ""
+    /// Where a Command-drag left the close-up. It stays there until the playhead goes somewhere
+    /// outside it, then the view follows the playhead again.
+    @State private var pinnedStart: Double?
+    @State private var panning = false
 
     private var song: Song { model.song! }
 
@@ -155,7 +161,7 @@ struct SongView: View {
                     filterCard
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                Text("Space starts and stops the loop. L loop on/off · 1 2 4 8 loop that many bars · [ ] move the loop · - = halve or double it · ← → one bar · Return back to the loop start. Drag across the waveform to loop any stretch (Option skips the grid), then drag the loop edges to make it exact.")
+                Text("Space starts and stops the loop. L loop on/off · 1 2 4 8 loop that many bars · [ ] move the loop · - = halve or double it · ← → one bar · Return back to the loop start. Drag across the waveform to loop any stretch (Option skips the grid), then drag the loop edges to make it exact. Hold Command and drag the close-up to slide along the song. T taps the tempo.")
                     .fpCaption()
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -165,14 +171,37 @@ struct SongView: View {
         }
         .scrollIndicators(.never)
         .onAppear { bpmText = bpmString }
-        .onChange(of: song.id) { bpmText = bpmString }
+        .onChange(of: song.id) { bpmText = bpmString; pinnedStart = nil }
+        .onChange(of: player.moves) { unpinIfPlayheadLeft() }
+        .onChange(of: player.isPlaying) { unpinIfPlayheadLeft() }
         .onChange(of: song.bpm) { bpmText = bpmString }
     }
 
+    private var zoomSpan: Double { min(zoomSeconds, max(0.1, player.duration)) }
+
+    private var pinnedWindow: ClosedRange<Double>? {
+        guard let p = pinnedStart else { return nil }
+        let start = max(0, min(player.duration - zoomSpan, p))
+        return start...(start + zoomSpan)
+    }
+
+    /// The close-up follows the playhead, unless it has been dragged somewhere. A dragged view
+    /// holds while stopped, and while playing as long as the playhead is inside it.
     private func zoomWindow(_ t: Double) -> ClosedRange<Double> {
-        let d = player.duration, span = min(zoomSeconds, max(0.1, d))
+        if let w = pinnedWindow, panning || !player.isPlaying || w.contains(t) { return w }
+        let d = player.duration, span = zoomSpan
         let start = max(0, min(d - span, t - span * 0.3))
         return start...(start + span)
+    }
+
+    private func unpinIfPlayheadLeft() {
+        guard !panning, let w = pinnedWindow, !w.contains(player.time) else { return }
+        pinnedStart = nil
+    }
+
+    private func pan(to start: Double, ended: Bool) {
+        panning = !ended
+        pinnedStart = max(0, min(player.duration - zoomSpan, start))
     }
 
     // MARK: Header and tempo
@@ -201,6 +230,9 @@ struct SongView: View {
                     model.releaseFocus()
                 })
                 .frame(width: 72)
+                Button(model.tapCount >= 2 ? "Tap \(model.tapCount)" : "Tap") { model.tapTempo() }
+                    .buttonStyle(FPButton(active: model.tapCount >= 2))
+                    .help("Tap along with the beat (T). The more taps, the steadier the BPM. Pause 2 seconds to start over.")
                 Button("½") { model.edit { s in s.bpm = s.bpm.map { $0 / 2 } } }.buttonStyle(FPButton(size: .icon)).help("Half tempo")
                 Button("×2") { model.edit { s in s.bpm = s.bpm.map { $0 * 2 } } }.buttonStyle(FPButton(size: .icon)).help("Double tempo")
             }
@@ -250,7 +282,8 @@ struct SongView: View {
                 } content: {
                     WaveView(left: player.peaksL, right: player.peaksR, duration: player.duration, window: zoomWindow(t), time: t,
                              song: song, loop: player.loop, loopOn: player.loopOn,
-                             onSeek: seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) })
+                             onSeek: seek, onLoop: { player.setLoop($0) }, onAdjust: { player.setLoop($0, on: player.loopOn) },
+                             onPan: pan)
                         .frame(height: 220)
                 }
                 transport(t)

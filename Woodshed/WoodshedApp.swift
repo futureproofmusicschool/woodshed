@@ -25,6 +25,11 @@ struct WoodshedApp: App {
     @Published var selection: Song.ID? { didSet { if selection != oldValue { open() } } }
     @Published private(set) var song: Song?
     @Published var openError: String?
+    /// The song waiting for a yes in the delete dialog.
+    @Published var confirmDelete: Song?
+    /// Taps in the current tap-tempo run, for the counter next to the Tap button.
+    @Published private(set) var tapCount = 0
+    private var taps: [Date] = []
     private var keyMonitor: Any?
 
     init() {
@@ -88,6 +93,31 @@ struct WoodshedApp: App {
     func delete(_ s: Song) {
         if selection == s.id { selection = nil }
         library.remove(s)
+    }
+
+    // MARK: Tap tempo
+
+    /// Tap along with the beat. From the second tap on, the BPM is the average gap over the whole
+    /// run of taps, so the more you tap the steadier it gets, which matters with live drummers.
+    /// A pause of more than 2 seconds starts a new run. Taps are timed against the clock, so at
+    /// a slower playback speed the result is scaled back up to the song's own tempo.
+    func tapTempo() {
+        let now = Date()
+        if let last = taps.last, now.timeIntervalSince(last) > 2 { taps.removeAll() }
+        taps.append(now)
+        if taps.count > 32 { taps.removeFirst() }
+        tapCount = taps.count
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.05) { [weak self] in
+            guard let self, let last = self.taps.last, Date().timeIntervalSince(last) > 2 else { return }
+            self.taps.removeAll()
+            self.tapCount = 0
+        }
+        guard taps.count >= 2 else { return }
+        let gap = now.timeIntervalSince(taps[0]) / Double(taps.count - 1)
+        guard gap > 0 else { return }
+        let bpm = (60 / (gap * player.speed) * 10).rounded() / 10
+        guard (30...300).contains(bpm) else { return }
+        edit { $0.bpm = bpm }
     }
 
     // MARK: Loops
@@ -163,10 +193,12 @@ struct WoodshedApp: App {
                 case 123: self.stepBar(-1); return nil                // left
                 case 124: self.stepBar(1); return nil                 // right
                 case 36: self.player.toLoopStart(); return nil        // return
+                case 51, 117: self.confirmDelete = self.song; return nil  // delete, forward delete
                 default: break
                 }
                 switch e.charactersIgnoringModifiers?.lowercased() {
                 case "l": self.player.setLoopOn(!self.player.loopOn); return nil
+                case "t": self.tapTempo(); return nil
                 case "[": self.shiftLoop(-1); return nil
                 case "]": self.shiftLoop(1); return nil
                 case "-": self.resizeLoop(0.5); return nil
