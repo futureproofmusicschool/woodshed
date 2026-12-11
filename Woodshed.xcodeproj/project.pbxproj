@@ -17,6 +17,7 @@
 		A37188D25E34B6F53E19A2CF /* Tempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E526DD228DF2B94EB9CB7FC /* Tempo.swift */; };
 		C241E24E7839E4D1CF178ADB /* Fetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8DD2A304D52ACE2C77B8B1 /* Fetcher.swift */; };
 		C759260191189DA0DDF83C05 /* WoodshedApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */; };
+		DB81959AD9A68899486001B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 77A7BED2B69723BE377031BD /* Assets.xcassets */; };
 		E91363879B9F8807576AD866 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = E117A4EBEBF80E2D026A3BF8 /* Player.swift */; };
 /* End PBXBuildFile section */
 
@@ -26,6 +27,7 @@
 		49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WoodshedApp.swift; sourceTree = "<group>"; };
 		4B01BCD7AC57477C885D40CB /* FP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FP.swift; sourceTree = "<group>"; };
 		72FF2123FEA08CA68AD3CE65 /* Woodshed.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Woodshed.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		77A7BED2B69723BE377031BD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7A9670E3374349A95167D391 /* Satoshi-Variable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Satoshi-Variable.ttf"; sourceTree = "<group>"; };
 		8B80B2A22000C9E85F371807 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8ED6B4170E4FA26011829757 /* Panchang-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Panchang-Bold.otf"; sourceTree = "<group>"; };
@@ -57,6 +59,7 @@
 		964E92AD08D4FCC67CEC6AB8 /* Woodshed */ = {
 			isa = PBXGroup;
 			children = (
+				77A7BED2B69723BE377031BD /* Assets.xcassets */,
 				8B80B2A22000C9E85F371807 /* ContentView.swift */,
 				1F8DD2A304D52ACE2C77B8B1 /* Fetcher.swift */,
 				4B01BCD7AC57477C885D40CB /* FP.swift */,
@@ -140,6 +143,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DB81959AD9A68899486001B4 /* Assets.xcassets in Resources */,
 				527C79638E65D87C0DC5E3EA /* Panchang-Bold.otf in Resources */,
 				1B6BD7414B4AEE7E2FD28BC5 /* Satoshi-Variable.ttf in Resources */,
 			);
