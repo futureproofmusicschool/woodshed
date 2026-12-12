@@ -50,6 +50,7 @@ private struct Sidebar: View {
     @ObservedObject var library: Library
     @ObservedObject var fetcher: Fetcher
     @State private var input = ""
+    @State private var newTitle = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: FP.s4) {
@@ -88,18 +89,26 @@ private struct Sidebar: View {
                             // A Control-click is for the menu, not for opening the song: opening it
                             // reloads the player and redraws the list under the menu.
                             .onTapGesture { if !NSEvent.modifierFlags.contains(.control) { model.selection = s.id } }
-                            .contextMenu { Button("Delete…", role: .destructive) { model.confirmDelete = s } }
+                            .contextMenu {
+                                Button("Rename…") { newTitle = s.title; model.renaming = s }
+                                Button("Delete…", role: .destructive) { model.confirmDelete = s }
+                            }
                     }
                 }
             }
             if library.songs.isEmpty {
                 Text("Songs you get land here.").fpSmall()
             } else {
-                Text("Control-click a song, or press Delete, to remove it.").fpCaption()
+                Text("Control-click a song to rename or remove it.").fpCaption()
             }
         }
         .padding(.horizontal, FP.s4)
         .padding(.bottom, FP.s4)
+        .alert("Rename song", isPresented: Binding(get: { model.renaming != nil }, set: { if !$0 { model.renaming = nil } })) {
+            TextField("Title", text: $newTitle)
+            Button("Rename") { if let s = model.renaming { model.rename(s.id, to: newTitle) }; model.renaming = nil }
+            Button("Cancel", role: .cancel) { model.renaming = nil }
+        }
     }
 
     private func get() {
@@ -147,6 +156,8 @@ struct SongView: View {
     /// outside it, then the view follows the playhead again.
     @State private var pinnedStart: Double?
     @State private var panning = false
+    /// Playhead at the last jump, so loop edits that leave the playhead alone don't move the view.
+    @State private var lastMoveTime: Double = 0
 
     private var song: Song { model.song! }
 
@@ -161,7 +172,7 @@ struct SongView: View {
                     filterCard
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                Text("Space starts and stops the loop. L loop on/off · 1 2 4 8 loop that many bars · [ ] move the loop · - = halve or double it · ← → one bar · Return back to the loop start. Drag across the waveform to loop any stretch (Option skips the grid), then drag the loop edges to make it exact. Hold Command and drag the close-up to slide along the song. T taps the tempo.")
+                Text("Space starts and stops; stopping leaves everything where it is, and the next Space starts the loop from the top. L loop on/off · 1 2 4 8 loop that many bars · [ ] move the loop · - = halve or double it · ← → one bar · Return back to the loop start. With no loop yet, drag across the waveform to loop any stretch (Option skips the grid). Once there's a loop, clicks only move the playhead: drag the loop edges to change it, or Clear it to draw a new one. Hold Command and drag the close-up to slide along the song. T taps the tempo.")
                     .fpCaption()
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -172,7 +183,11 @@ struct SongView: View {
         .scrollIndicators(.never)
         .onAppear { bpmText = bpmString }
         .onChange(of: song.id) { bpmText = bpmString; pinnedStart = nil }
-        .onChange(of: player.moves) { unpinIfPlayheadLeft() }
+        .onChange(of: player.moves) {
+            let t = player.time
+            defer { lastMoveTime = t }
+            if abs(t - lastMoveTime) > 0.0005 { unpinIfPlayheadLeft() }
+        }
         .onChange(of: player.isPlaying) { unpinIfPlayheadLeft() }
         .onChange(of: song.bpm) { bpmText = bpmString }
     }
@@ -332,7 +347,7 @@ struct SongView: View {
                     .buttonStyle(FPButton(active: player.loopOn)).disabled(player.loop == nil).help("L")
                 divider
                 Text("Bars").fpCaption().fixedSize()
-                ForEach([1, 2, 4, 8, 16], id: \.self) { n in
+                ForEach([1, 2, 4, 8, 16, 32], id: \.self) { n in
                     Button("\(n)") { model.loopBars(n) }.buttonStyle(FPButton(size: .icon)).disabled(song.bpm == nil)
                 }
                 divider

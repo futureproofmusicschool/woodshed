@@ -65,6 +65,9 @@ enum Filter {
     private var looping: (start: AVAudioFramePosition, length: AVAudioFramePosition)?
     private var heldFrame: AVAudioFramePosition = 0
     private var generation = 0
+    /// Set when stopped with the loop on: the playhead (and the view) stays where it is, and the
+    /// next play starts from the top of the loop. Any jump clears it.
+    private var playFromLoopStart = false
 
     init() {
         engine.attach(node)
@@ -99,6 +102,7 @@ enum Filter {
         loop = nil
         loopOn = false
         looping = nil
+        playFromLoopStart = false
         moves += 1
     }
 
@@ -126,6 +130,8 @@ enum Filter {
 
     func play() {
         guard buffer != nil, !isPlaying else { return }
+        if playFromLoopStart, loopOn, let loop { heldFrame = frame(loop.lowerBound) }
+        playFromLoopStart = false
         if heldFrame >= totalFrames - 1 { heldFrame = 0 }
         if !engine.isRunning { try? engine.start() }
         schedule(from: heldFrame)
@@ -137,6 +143,7 @@ enum Filter {
         guard isPlaying else { return }
         heldFrame = currentFrame()
         halt()
+        if loopOn, loop != nil { playFromLoopStart = true }
         moves += 1
     }
 
@@ -146,9 +153,10 @@ enum Filter {
         isPlaying = false
     }
 
-    /// Jumping outside an active loop turns the loop off (it stays marked, press L to go back).
+    /// Jumping never changes the loop. Before an active loop, playback runs into it and then loops;
+    /// after it, playback runs on to the end of the song, as in Ableton Live.
     func seek(_ t: Double) {
-        if loopOn, let loop, !loop.contains(t) { loopOn = false }
+        playFromLoopStart = false
         restart(at: frame(t))
     }
 
@@ -160,6 +168,13 @@ enum Filter {
         loop = r
         loopOn = on
         let now = currentFrame()
+        // Stopped: leave the playhead (and so the view) alone while the loop is set or adjusted;
+        // the next play starts from the top of the loop.
+        if !isPlaying {
+            if on { playFromLoopStart = true }
+            moves += 1
+            return
+        }
         restart(at: on && !r.contains(Double(now) / sampleRate) ? frame(r.lowerBound) : now)
     }
 
@@ -168,7 +183,7 @@ enum Filter {
         setLoop(loop, on: on)
     }
 
-    func toLoopStart() { restart(at: loopOn ? frame(loop?.lowerBound ?? 0) : 0) }
+    func toLoopStart() { playFromLoopStart = false; restart(at: loopOn ? frame(loop?.lowerBound ?? 0) : 0) }
 
     private func restart(at f: AVAudioFramePosition) {
         if isPlaying {
@@ -186,15 +201,16 @@ enum Filter {
         guard let buffer else { return }
         generation += 1
         let g = generation
-        var f = max(0, min(start, totalFrames - 1))
+        let f = max(0, min(start, totalFrames - 1))
         if loopOn, let loop {
             let a = frame(loop.lowerBound), b = frame(loop.upperBound)
-            if b - a > 64 {
-                if f < a || f >= b { f = a }
-                if f > a { node.scheduleBuffer(slice(buffer, f, b - f, fadeIn: false, fadeOut: true)) }
+            // Past the loop there's nothing to loop: fall through and play on to the end.
+            if b - a > 64, f < b {
+                // From anywhere before the loop's end, play up to it once, then loop from its start.
+                if f != a { node.scheduleBuffer(slice(buffer, f, b - f, fadeIn: false, fadeOut: true)) }
                 node.scheduleBuffer(slice(buffer, a, b - a, fadeIn: true, fadeOut: true), at: nil, options: .loops)
                 startFrame = f
-                partialFrames = f > a ? b - f : 0
+                partialFrames = f != a ? b - f : 0
                 looping = (a, b - a)
                 heldFrame = f
                 return

@@ -3,7 +3,9 @@ import SwiftUI
 
 
 /// A stretch of the song's waveform with the beat grid, the loop and the playhead.
-/// Click to jump. Drag across it to make a loop (snaps to beats; hold Option to place it freely).
+/// Click to jump. With no loop, drag across it to make one (snaps to beats; hold Option to place it
+/// freely). Once there is a loop, only dragging its edges changes it: any other click or drag just
+/// moves the playhead, so the loop can't be replaced by accident.
 /// Grab a loop edge to move just that edge: free by default, since live drummers drift off any
 /// grid; hold Shift to snap it to the nearest beat. Where panning is on, hold Command and drag
 /// to slide the view along the song, as in Ableton Live.
@@ -26,7 +28,7 @@ struct WaveView: View {
     /// Command-drag slides the view: the new start of the window, and whether the drag is over.
     var onPan: ((Double, Bool) -> Void)? = nil
 
-    private enum Drag { case newLoop(from: Double), start, end, pan(from: Double) }
+    private enum Drag { case newLoop(from: Double), start, end, pan(from: Double), seek }
     @State private var drag: Drag?
     @State private var dragTo: Double?
     /// The view holds still while dragging, so a following playhead can't scroll it away.
@@ -65,7 +67,7 @@ struct WaveView: View {
                                 NSCursor.closedHand.set()
                             } else {
                                 frozen = window
-                                drag = edge(at: v.startLocation.x, w) ?? .newLoop(from: at(v.startLocation.x, w))
+                                drag = edge(at: v.startLocation.x, w) ?? (loop == nil ? .newLoop(from: at(v.startLocation.x, w)) : .seek)
                             }
                         }
                         if case .pan(let from)? = drag {
@@ -78,6 +80,8 @@ struct WaveView: View {
                         defer { drag = nil; dragTo = nil; frozen = nil; updateCursor(w) }
                         let moved = abs(v.translation.width) >= 4
                         switch drag {
+                        case .seek?:
+                            onSeek(at(v.startLocation.x, w))
                         case .pan(let from)?:
                             onPan?(from - span * Double(v.translation.width / max(1, w)), true)
                         case .start?, .end?:
@@ -123,7 +127,7 @@ struct WaveView: View {
         guard let drag, let t = dragTo else { return nil }
         let snap = NSEvent.modifierFlags.contains(.shift)
         switch drag {
-        case .pan:
+        case .pan, .seek:
             return nil
         case .newLoop(let from):
             return abs(t - from) > 0.02 ? min(from, t)...max(from, t) : nil

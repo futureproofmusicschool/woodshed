@@ -27,6 +27,8 @@ struct WoodshedApp: App {
     @Published var openError: String?
     /// The song waiting for a yes in the delete dialog.
     @Published var confirmDelete: Song?
+    /// The song whose title is being edited in the rename dialog.
+    @Published var renaming: Song?
     /// Taps in the current tap-tempo run, for the counter next to the Tap button.
     @Published private(set) var tapCount = 0
     private var taps: [Date] = []
@@ -60,13 +62,12 @@ struct WoodshedApp: App {
         }
     }
 
-    /// Space plays and stops. Stopping with a loop on goes back to the loop start, so the next
-    /// press always starts the loop from the top.
+    /// Space plays and stops. Stopping leaves the playhead and the view where they are, so you can
+    /// see what you just adjusted; with a loop on, the next press starts the loop from the top.
     func togglePlay() {
         releaseFocus()
         if player.isPlaying {
             player.pause()
-            if player.loopOn { player.toLoopStart() }
         } else {
             player.play()
         }
@@ -88,6 +89,18 @@ struct WoodshedApp: App {
         guard song != nil else { return }
         let speed = player.speed, filter = player.filter
         edit { $0.speed = speed; $0.filter = filter }
+    }
+
+    /// Renames a song in the library. The audio file keeps its name; only the title changes.
+    func rename(_ id: Song.ID, to title: String) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        if song?.id == id {
+            edit { $0.title = t }
+        } else if var s = library.songs.first(where: { $0.id == id }) {
+            s.title = t
+            library.update(s)
+        }
     }
 
     func delete(_ s: Song) {
@@ -170,6 +183,8 @@ struct WoodshedApp: App {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             MainActor.assumeIsolated {
                 guard let self, self.song != nil else { return e }
+                // A dialog is up (rename, delete): its keys are its own.
+                if NSApp.keyWindow?.sheetParent != nil || NSApp.modalWindow != nil { return e }
                 let mods = e.modifierFlags.intersection([.command, .control, .option, .shift])
                 if !mods.intersection([.command, .control]).isEmpty { return e }
                 // Typing in a text box: leave every key alone, except Space in an empty box
