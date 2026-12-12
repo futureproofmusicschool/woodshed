@@ -8,9 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		00BC2E7CACA8C1BB18B9E096 /* FP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B01BCD7AC57477C885D40CB /* FP.swift */; };
-		1B6BD7414B4AEE7E2FD28BC5 /* Satoshi-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7A9670E3374349A95167D391 /* Satoshi-Variable.ttf */; };
 		2677EF0E9490C4F5799BBACC /* WaveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4692D2C81B20CD7D472C448D /* WaveView.swift */; };
-		527C79638E65D87C0DC5E3EA /* Panchang-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 8ED6B4170E4FA26011829757 /* Panchang-Bold.otf */; };
 		52B81C5E0DC0D6E2819383F4 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA37113F298894531BA98B6F /* Library.swift */; };
 		7F105420B3DB550520827E6C /* ProcessTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */; };
 		9E6B0B9B58B1E9313C74AF64 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B80B2A22000C9E85F371807 /* ContentView.swift */; };
@@ -28,9 +26,7 @@
 		4B01BCD7AC57477C885D40CB /* FP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FP.swift; sourceTree = "<group>"; };
 		72FF2123FEA08CA68AD3CE65 /* Woodshed.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Woodshed.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		77A7BED2B69723BE377031BD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		7A9670E3374349A95167D391 /* Satoshi-Variable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Satoshi-Variable.ttf"; sourceTree = "<group>"; };
 		8B80B2A22000C9E85F371807 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		8ED6B4170E4FA26011829757 /* Panchang-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Panchang-Bold.otf"; sourceTree = "<group>"; };
 		9E526DD228DF2B94EB9CB7FC /* Tempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tempo.swift; sourceTree = "<group>"; };
 		9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessTap.swift; sourceTree = "<group>"; };
 		BA37113F298894531BA98B6F /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
@@ -47,15 +43,6 @@
 			);
 			sourceTree = "<group>";
 		};
-		588E3B445CDE2FFE06781F33 /* Fonts */ = {
-			isa = PBXGroup;
-			children = (
-				8ED6B4170E4FA26011829757 /* Panchang-Bold.otf */,
-				7A9670E3374349A95167D391 /* Satoshi-Variable.ttf */,
-			);
-			path = Fonts;
-			sourceTree = "<group>";
-		};
 		964E92AD08D4FCC67CEC6AB8 /* Woodshed */ = {
 			isa = PBXGroup;
 			children = (
@@ -70,7 +57,6 @@
 				9E526DD228DF2B94EB9CB7FC /* Tempo.swift */,
 				4692D2C81B20CD7D472C448D /* WaveView.swift */,
 				49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */,
-				588E3B445CDE2FFE06781F33 /* Fonts */,
 			);
 			path = Woodshed;
 			sourceTree = "<group>";
@@ -91,6 +77,7 @@
 			buildConfigurationList = CE61834BDE5247580259564C /* Build configuration list for PBXNativeTarget "Woodshed" */;
 			buildPhases = (
 				6D85FDC97DFFDAB89BE9C5C9 /* Sources */,
+				2EAFF70E385402726285693C /* Fetch fonts */,
 				7C8C370D0F0A7679F5DF49D8 /* Resources */,
 			);
 			buildRules = (
@@ -114,8 +101,8 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					3F6653BD24C443827F292AB3 = {
-						
-						ProvisioningStyle = Automatic;
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
 					};
 				};
 			};
@@ -144,12 +131,32 @@
 			buildActionMask = 2147483647;
 			files = (
 				DB81959AD9A68899486001B4 /* Assets.xcassets in Resources */,
-				527C79638E65D87C0DC5E3EA /* Panchang-Bold.otf in Resources */,
-				1B6BD7414B4AEE7E2FD28BC5 /* Satoshi-Variable.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		2EAFF70E385402726285693C /* Fetch fonts */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Fetch fonts";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "sh \"$SRCROOT/tools/get_fonts.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		6D85FDC97DFFDAB89BE9C5C9 /* Sources */ = {
@@ -231,12 +238,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Woodshed/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -318,12 +327,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Woodshed/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
