@@ -285,11 +285,20 @@ enum Source: Equatable {
             tap.arm(limitSeconds: info.duration + 0.6)
 
             var misses = 0
+            var furthest = 0.0          // the furthest position Spotify has played to
+            var pausedAt: Date?
+            // Spotify's reported length can run a few seconds past the audio it actually plays,
+            // and it doesn't always report the last moments. Once it has played this close to
+            // the end, a stop, a pause or a jump back to the start means the track is over.
+            func nearEnd() -> Bool { max(furthest, tap.seconds) >= info.duration - 10 }
             loop: while true {
                 try await pause(200)
                 guard let s = try? SpotifyApp.state() else {
                     misses += 1
-                    if misses > 25 { throw FetchError.message("Lost contact with Spotify while recording.") }
+                    if misses > 25 {
+                        if nearEnd() { break loop }
+                        throw FetchError.message("Lost contact with Spotify while recording.")
+                    }
                     continue
                 }
                 misses = 0
@@ -298,13 +307,23 @@ enum Source: Equatable {
                 let got = tap.seconds
                 if s.id != target || got >= info.duration + 0.55 { break loop }
                 if s.player == "playing" {
+                    // Back at the start after reaching the end: Spotify is repeating the track.
+                    if s.position < 5, furthest >= info.duration - 10 { break loop }
+                    // Recording began at 0:00, so a position far ahead of it is a stale reading.
+                    if s.position <= got + 3 { furthest = max(furthest, s.position) }
+                    pausedAt = nil
                     tap.arm(limitSeconds: info.duration + 0.6)
                     progress(s.position, info.duration)
                     if s.position >= info.duration - 0.12 { try await Task.sleep(for: .milliseconds(150)); break loop }
                 } else {
-                    // Ended, or someone paused Spotify. Wait for it to carry on.
-                    if got >= info.duration - 2 { break loop }
+                    if got >= info.duration - 2 || nearEnd() { break loop }
+                    // Someone paused Spotify partway through. Wait a while for it to carry on.
                     tap.hold()
+                    let since = pausedAt ?? Date()
+                    pausedAt = since
+                    if Date().timeIntervalSince(since) > 60 {
+                        throw FetchError.message("Spotify was paused partway through the track, so the recording stopped. Paste the link again to start over.")
+                    }
                 }
             }
             try? SpotifyApp.run("pause")
