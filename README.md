@@ -7,7 +7,7 @@ A Mac practice looper for musicians. Get a song from Spotify or YouTube, then lo
 - **Loops** of 1 to 32 bars, or any stretch you drag. Drag the edges and nudge them 10 ms at a time. Save the loops you come back to.
 - **Speed** from 25% to 125% with the pitch held.
 - **Filter** sweeps from low-pass to high-pass, with presets for "Cut the bass" and "Bass only".
-- **Stems** lets you mute Bass, Other and Vocals independently. Drums stay on.
+- **Stems** lets you mute Bass, Other and Vocals independently. Drums stay on. Splitting tracks requires **iZotope RX 12 Music Rebalance**.
 
 Songs are kept in `~/Music/Woodshed`.
 
@@ -25,6 +25,7 @@ The four uncompressed files live in `~/Music/Woodshed/Stems` and use about 85 MB
 - Xcode 16 or later (from the App Store)
 - [Homebrew](https://brew.sh)
 - The Spotify desktop app, for Spotify links
+- **Required only for stem splitting** — Install and activate the **iZotope RX 12 Music Rebalance Audio Unit (AU)** on your Mac. Woodshed doesn't include RX. All other features, including playback of previously saved stems, work without it.
 
 No Apple developer account is needed: the app is signed to run on the Mac that builds it.
 
