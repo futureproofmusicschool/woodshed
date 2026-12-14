@@ -12,6 +12,7 @@
 		52B81C5E0DC0D6E2819383F4 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA37113F298894531BA98B6F /* Library.swift */; };
 		7F105420B3DB550520827E6C /* ProcessTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */; };
 		9E6B0B9B58B1E9313C74AF64 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B80B2A22000C9E85F371807 /* ContentView.swift */; };
+		A2DE08381A601C367B990EB7 /* StemRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50576DA8607458572886E9E /* StemRenderer.swift */; };
 		A37188D25E34B6F53E19A2CF /* Tempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E526DD228DF2B94EB9CB7FC /* Tempo.swift */; };
 		C241E24E7839E4D1CF178ADB /* Fetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8DD2A304D52ACE2C77B8B1 /* Fetcher.swift */; };
 		C759260191189DA0DDF83C05 /* WoodshedApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */; };
@@ -30,6 +31,7 @@
 		9E526DD228DF2B94EB9CB7FC /* Tempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tempo.swift; sourceTree = "<group>"; };
 		9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessTap.swift; sourceTree = "<group>"; };
 		BA37113F298894531BA98B6F /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		C50576DA8607458572886E9E /* StemRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StemRenderer.swift; sourceTree = "<group>"; };
 		D29A0AF002BA8AFB23262B2C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E117A4EBEBF80E2D026A3BF8 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -54,6 +56,7 @@
 				BA37113F298894531BA98B6F /* Library.swift */,
 				E117A4EBEBF80E2D026A3BF8 /* Player.swift */,
 				9FEBE374367AB9DCA7A31FA6 /* ProcessTap.swift */,
+				C50576DA8607458572886E9E /* StemRenderer.swift */,
 				9E526DD228DF2B94EB9CB7FC /* Tempo.swift */,
 				4692D2C81B20CD7D472C448D /* WaveView.swift */,
 				49FF73E0E35B5054ADB3F49C /* WoodshedApp.swift */,
@@ -169,6 +172,7 @@
 				52B81C5E0DC0D6E2819383F4 /* Library.swift in Sources */,
 				E91363879B9F8807576AD866 /* Player.swift in Sources */,
 				7F105420B3DB550520827E6C /* ProcessTap.swift in Sources */,
+				A2DE08381A601C367B990EB7 /* StemRenderer.swift in Sources */,
 				A37188D25E34B6F53E19A2CF /* Tempo.swift in Sources */,
 				2677EF0E9490C4F5799BBACC /* WaveView.swift in Sources */,
 				C759260191189DA0DDF83C05 /* WoodshedApp.swift in Sources */,

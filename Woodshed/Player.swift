@@ -44,7 +44,14 @@ enum Filter {
     /// Bands 0-1: low-pass, 2-3: high-pass. Two of each in series for a 24 dB/octave slope.
     private let eq = AVAudioUnitEQ(numberOfBands: 4)
 
-    private var buffer: AVAudioPCMBuffer?
+    // The original is the transport clock. All sources share a mixer before stretch and EQ.
+    private let mixer = AVAudioMixerNode()
+    private let parts = StemRenderer.parts.map { _ in AVAudioPlayerNode() }
+    private var files: [AVAudioFile] = []
+    private var scheduledParts = false
+    @Published private(set) var hasStems = false
+    private var nodes: [AVAudioPlayerNode] { [node] + (hasStems ? parts : []) }
+
     private(set) var sampleRate: Double = 44100
     private(set) var totalFrames: AVAudioFramePosition = 0
     var duration: Double { Double(totalFrames) / sampleRate }
@@ -65,12 +72,33 @@ enum Filter {
     private var looping: (start: AVAudioFramePosition, length: AVAudioFramePosition)?
     private var heldFrame: AVAudioFramePosition = 0
     private var generation = 0
-    /// Set when stopped with the loop on: the playhead (and the view) stays where it is, and the
-    /// next play starts from the top of the loop. Any jump clears it.
-    private var playFromLoopStart = false
+    @Published private(set) var editingEnd = false
+    // Player time keeps counting across buffer swaps. Map each repetition back to
+    // the actual tail and head, even when an edit changes the preview length.
+    private struct Join {
+        let start, end, tail, head: AVAudioFramePosition
+        var offset: AVAudioFramePosition = 0
+        var length: AVAudioFramePosition { tail + head }
+
+        func sourceFrame(_ played: AVAudioFramePosition) -> AVAudioFramePosition {
+            let phase = (played - offset) % length
+            return phase < tail ? end - tail + phase : start + phase - tail
+        }
+    }
+
+    @Published private var join: Join?
+    private var nextJoin: Join?
+    var previewing: Bool { join != nil }
+    @Published private(set) var scanning = false
+    @Published private(set) var attacks: [Double] = []
+    @Published private(set) var endError: String?
+    private var analysisTask: Task<Void, Never>?
+    private var analyzedEnd: Double?
 
     init() {
         engine.attach(node)
+        engine.attach(mixer)
+        for part in parts { engine.attach(part) }
         engine.attach(stretch)
         engine.attach(eq)
         for (i, band) in eq.bands.enumerated() {
@@ -81,6 +109,7 @@ enum Filter {
     }
 
     func load(_ url: URL) throws {
+        finishEditingEnd()
         halt()
         let file = try AVAudioFile(forReading: url)
         let fmt = file.processingFormat
@@ -89,12 +118,18 @@ enum Filter {
         }
         try file.read(into: buf)
         engine.stop()
-        engine.connect(node, to: stretch, format: fmt)
+        for (bus, source) in ([node] + parts).enumerated() {
+            engine.connect(source, to: mixer, fromBus: 0, toBus: AVAudioNodeBus(bus), format: fmt)
+        }
+        engine.connect(mixer, to: stretch, format: fmt)
         engine.connect(stretch, to: eq, format: fmt)
         engine.connect(eq, to: engine.mainMixerNode, format: fmt)
         engine.prepare()
         try engine.start()
-        buffer = buf
+        files = [file]
+        hasStems = false
+        scheduledParts = false
+        node.volume = 1
         sampleRate = fmt.sampleRate
         totalFrames = AVAudioFramePosition(buf.frameLength)
         (peaksL, peaksR) = Self.peaks(buf)
@@ -102,17 +137,56 @@ enum Filter {
         loop = nil
         loopOn = false
         looping = nil
-        playFromLoopStart = false
         moves += 1
+    }
+
+    func loadStems(_ folder: URL, muted: Set<Stem>) throws {
+        guard let original = files.first else { return }
+        let stems = try StemRenderer.parts.map { name in
+            let file = try AVAudioFile(forReading: folder.appendingPathComponent(name + ".caf"))
+            guard file.processingFormat == original.processingFormat, file.length == totalFrames else {
+                throw FetchError.message("Saved stems no longer match this track.")
+            }
+            return file
+        }
+        files = [original] + stems
+        hasStems = true
+        setMuted(muted)
+    }
+
+    func setMuted(_ muted: Set<Stem>) {
+        guard hasStems else { return }
+        let original = muted.isEmpty
+        node.volume = original ? 1 : 0
+        parts[0].volume = original ? 0 : 1
+        for (part, stem) in zip(parts.dropFirst(), Stem.allCases) {
+            part.volume = original || muted.contains(stem) ? 0 : 1
+        }
+        // A split may finish mid-song. Keep that playback untouched until the first mute.
+        if isPlaying && !scheduledParts && !original {
+            if previewing { pause(); toggleJoin() } else { restart(at: currentFrame()) }
+        }
     }
 
     // MARK: Where we are
 
     var time: Double { Double(currentFrame()) / sampleRate }
 
+    private var elapsedFrames: AVAudioFramePosition {
+        guard let nt = node.lastRenderTime, nt.isSampleTimeValid,
+              let pt = node.playerTime(forNodeTime: nt) else { return 0 }
+        return max(0, pt.sampleTime)
+    }
+
+    private func activeJoin(at played: AVAudioFramePosition) -> Join? {
+        if let nextJoin, played >= nextJoin.offset { return nextJoin }
+        return join
+    }
+
     private func currentFrame() -> AVAudioFramePosition {
-        guard isPlaying, let nt = node.lastRenderTime, nt.isSampleTimeValid, let pt = node.playerTime(forNodeTime: nt) else { return heldFrame }
-        let played = max(0, pt.sampleTime)
+        guard isPlaying else { return heldFrame }
+        let played = elapsedFrames
+        if let active = activeJoin(at: played) { return active.sourceFrame(played) }
         if let l = looping {
             if played < partialFrames { return startFrame + played }
             return l.start + (played - partialFrames) % max(1, l.length)
@@ -129,49 +203,56 @@ enum Filter {
     func toggle() { isPlaying ? pause() : play() }
 
     func play() {
-        guard buffer != nil, !isPlaying else { return }
-        if playFromLoopStart, loopOn, let loop { heldFrame = frame(loop.lowerBound) }
-        playFromLoopStart = false
+        guard !files.isEmpty, !isPlaying else { return }
         if heldFrame >= totalFrames - 1 { heldFrame = 0 }
         if !engine.isRunning { try? engine.start() }
         schedule(from: heldFrame)
         isPlaying = true
-        node.play()
+        startNodes()
     }
 
     func pause() {
         guard isPlaying else { return }
-        heldFrame = currentFrame()
+        if !previewing { heldFrame = currentFrame() }
         halt()
-        if loopOn, loop != nil { playFromLoopStart = true }
         moves += 1
     }
 
     private func halt() {
+        join = nil
+        nextJoin = nil
         generation += 1
-        node.stop()
+        nodes.forEach { $0.stop() }
         isPlaying = false
     }
 
     /// Jumping never changes the loop. Before an active loop, playback runs into it and then loops;
     /// after it, playback runs on to the end of the song, as in Ableton Live.
     func seek(_ t: Double) {
-        playFromLoopStart = false
+        finishEditingEnd()
         restart(at: frame(t))
     }
 
     func setLoop(_ range: ClosedRange<Double>?, on: Bool = true) {
-        guard let range, range.upperBound - range.lowerBound > 0.05 else {
+        guard let range else {
+            finishEditingEnd()
             loop = nil; loopOn = false; restart(at: currentFrame()); return
         }
-        let r = max(0, range.lowerBound)...min(duration, range.upperBound)
+        let start = max(0, range.lowerBound), end = min(duration, range.upperBound)
+        guard end - start >= 0.05 - 1e-9 else { return }
+        if start != loop?.lowerBound { finishEditingEnd() }
+        let r = start...end
         loop = r
+        if editingEnd { findAttacks() }
         loopOn = on
+        if previewing {
+            scheduleJoin(r)
+            return
+        }
         let now = currentFrame()
-        // Stopped: leave the playhead (and so the view) alone while the loop is set or adjusted;
-        // the next play starts from the top of the loop.
+        // Stopped: leave the playhead (and so the view) alone while the loop is set or adjusted.
+        // Play carries on from the playhead: into the loop from before it, on to the end from after it.
         if !isPlaying {
-            if on { playFromLoopStart = true }
             moves += 1
             return
         }
@@ -183,68 +264,190 @@ enum Filter {
         setLoop(loop, on: on)
     }
 
-    func toLoopStart() { playFromLoopStart = false; restart(at: loopOn ? frame(loop?.lowerBound ?? 0) : 0) }
+    func toLoopStart() {
+        finishEditingEnd()
+        restart(at: loopOn ? frame(loop?.lowerBound ?? 0) : 0)
+    }
+
+    // MARK: Fine-tuning the loop end
+
+    func toggleEndEditor() {
+        if editingEnd { finishEditingEnd() }
+        else if loop != nil { editingEnd = true; findAttacks() }
+    }
+
+    func finishEditingEnd() {
+        guard editingEnd else { return }
+        if previewing { pause() }
+        editingEnd = false
+        analysisTask?.cancel()
+        scanning = false
+        analyzedEnd = nil
+        attacks = []
+        endError = nil
+    }
+
+    private func findAttacks() {
+        guard let end = loop?.upperBound, let url = files.first?.url else { return }
+        if let analyzedEnd, abs(analyzedEnd - end) < 4 { return }
+        analysisTask?.cancel()
+        scanning = true
+        analyzedEnd = end
+        attacks = []
+        endError = nil
+        analysisTask = Task(priority: .userInitiated) {
+            defer { if !Task.isCancelled { scanning = false } }
+            do {
+                let times = try await Tempo.transients(url, around: end)
+                guard !Task.isCancelled else { return }
+                attacks = times
+            } catch {
+                if !Task.isCancelled { endError = "Transient scan failed" }
+            }
+        }
+    }
+
+    func adjacentAttack(forward: Bool) -> Double? {
+        guard let loop else { return nil }
+        let end = loop.upperBound
+        if forward { return attacks.first { $0 > end + 0.003 && $0 <= duration } }
+        return attacks.last { $0 < end - 0.003 && $0 > loop.lowerBound + 0.05 }
+    }
+
+    func placeEnd(at time: Double) {
+        guard editingEnd, let loop, time >= loop.lowerBound + 0.05 else { return }
+        setLoop(loop.lowerBound...time, on: loopOn)
+    }
+
+    func stepAttack(forward: Bool) {
+        if let end = adjacentAttack(forward: forward) { placeEnd(at: end) }
+    }
+
+    func toggleJoin() {
+        if previewing { pause(); return }
+        guard let loop else { return }
+        if !editingEnd { toggleEndEditor() }
+        if isPlaying { pause() }
+        scheduleJoin(loop)
+    }
+
+    /// Loop one short tail + head buffer per source. interruptsAtLoop replaces
+    /// any pending edit at the next boundary without cutting off the current pass.
+    private func scheduleJoin(_ range: ClosedRange<Double>) {
+        let a = frame(range.lowerBound), b = frame(range.upperBound)
+        var clip = Join(start: a, end: b, tail: min(b - a, frame(2)), head: min(b - a, frame(1.5)))
+        guard clip.length > 0 else { return }
+        do {
+            if !engine.isRunning { try engine.start() }
+            let buffers = try files.map { file in
+                let buffer = try loopBuffer(file, from: b - clip.tail, count: clip.tail, extra: clip.head)
+                let head = try loopBuffer(file, from: a, count: clip.head)
+                buffer.frameLength = AVAudioFrameCount(clip.length)
+                for ch in 0..<Int(buffer.format.channelCount) {
+                    memcpy(buffer.floatChannelData![ch] + Int(clip.tail), head.floatChannelData![ch],
+                           Int(clip.head) * MemoryLayout<Float>.size)
+                }
+                return buffer
+            }
+            let played = elapsedFrames
+            let active = activeJoin(at: played)
+            let options: AVAudioPlayerNodeBufferOptions = active == nil ? .loops : [.loops, .interruptsAtLoop]
+            for (source, buffer) in zip(nodes, buffers) {
+                source.scheduleBuffer(buffer, at: nil, options: options)
+            }
+            if let active {
+                clip.offset = played + active.length - (played - active.offset) % active.length
+                join = active
+                nextJoin = clip
+            } else {
+                join = clip
+                scheduledParts = hasStems
+                isPlaying = true
+                startNodes()
+            }
+        } catch {
+            if previewing { pause() }
+            endError = "Couldn’t preview this join"
+        }
+    }
 
     private func restart(at f: AVAudioFramePosition) {
         if isPlaying {
             generation += 1
-            node.stop()
+            nodes.forEach { $0.stop() }
             schedule(from: f)
-            node.play()
+            startNodes()
         } else {
             heldFrame = f
         }
         moves += 1
     }
 
+    private func startNodes() {
+        guard hasStems else { node.play(); return }
+        // A shared host time prevents each play() call starting on a different render quantum.
+        let when = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.04))
+        nodes.forEach { $0.play(at: when) }
+    }
+
     private func schedule(from start: AVAudioFramePosition) {
-        guard let buffer else { return }
         generation += 1
         let g = generation
         let f = max(0, min(start, totalFrames - 1))
+        startFrame = f
+        heldFrame = f
+        partialFrames = 0
+        looping = nil
+        scheduledParts = hasStems
         if loopOn, let loop {
             let a = frame(loop.lowerBound), b = frame(loop.upperBound)
-            // Past the loop there's nothing to loop: fall through and play on to the end.
             if b - a > 64, f < b {
-                // From anywhere before the loop's end, play up to it once, then loop from its start.
-                if f != a { node.scheduleBuffer(slice(buffer, f, b - f, fadeIn: false, fadeOut: true)) }
-                node.scheduleBuffer(slice(buffer, a, b - a, fadeIn: true, fadeOut: true), at: nil, options: .loops)
-                startFrame = f
-                partialFrames = f != a ? b - f : 0
-                looping = (a, b - a)
-                heldFrame = f
-                return
+                do {
+                    // Prepare all loops before scheduling any. Only loop audio stays in memory.
+                    let loops = try files.map { try loopBuffer($0, from: a, count: b - a) }
+                    for (i, source) in nodes.enumerated() {
+                        if f != a {
+                            source.scheduleSegment(files[i], startingFrame: f, frameCount: AVAudioFrameCount(b - f), at: nil)
+                        }
+                        source.scheduleBuffer(loops[i], at: nil, options: .loops)
+                    }
+                    partialFrames = f != a ? b - f : 0
+                    looping = (a, b - a)
+                    return
+                } catch {
+                    loopOn = false
+                }
             }
         }
-        looping = nil
-        startFrame = f
-        partialFrames = 0
-        heldFrame = f
-        node.scheduleBuffer(slice(buffer, f, totalFrames - f, fadeIn: false, fadeOut: false), at: nil, options: [],
-                            completionCallbackType: .dataPlayedBack) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.generation == g else { return }
-                self.isPlaying = false
-                self.heldFrame = 0
-                self.moves += 1
+        for (i, source) in nodes.enumerated() {
+            source.scheduleSegment(files[i], startingFrame: f, frameCount: AVAudioFrameCount(totalFrames - f),
+                                   at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+                guard i == 0 else { return }
+                Task { @MainActor in
+                    guard let self, self.generation == g else { return }
+                    self.halt()
+                    self.heldFrame = 0
+                    self.moves += 1
+                }
             }
         }
     }
 
-    /// A copy of part of the song. Loop copies get 3 ms fades at the ends so the wrap never clicks.
-    private func slice(_ src: AVAudioPCMBuffer, _ from: AVAudioFramePosition, _ count: AVAudioFramePosition, fadeIn: Bool, fadeOut: Bool) -> AVAudioPCMBuffer {
-        let n = Int(max(1, count))
-        let out = AVAudioPCMBuffer(pcmFormat: src.format, frameCapacity: AVAudioFrameCount(n))!
-        out.frameLength = AVAudioFrameCount(n)
+    private func loopBuffer(_ file: AVAudioFile, from: AVAudioFramePosition, count: AVAudioFramePosition, extra: AVAudioFramePosition = 0) throws -> AVAudioPCMBuffer {
+        let n = Int(count)
+        guard let out = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(count + extra)) else {
+            throw FetchError.message("Not enough memory for this loop.")
+        }
+        file.framePosition = from
+        try file.read(into: out, frameCount: AVAudioFrameCount(n))
+        guard out.frameLength == n else { throw FetchError.message("Incomplete loop audio.") }
         let fade = min(n / 4, Int(sampleRate * 0.003))
-        for ch in 0..<Int(src.format.channelCount) {
+        for ch in 0..<Int(out.format.channelCount) {
             let d = out.floatChannelData![ch]
-            memcpy(d, src.floatChannelData![ch] + Int(from), n * MemoryLayout<Float>.size)
-            guard fade > 1 else { continue }
             for i in 0..<fade {
                 let gain = Float(i) / Float(fade)
-                if fadeIn { d[i] *= gain }
-                if fadeOut { d[n - 1 - i] *= gain }
+                d[i] *= gain
+                d[n - 1 - i] *= gain
             }
         }
         return out

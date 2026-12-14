@@ -37,11 +37,13 @@ enum Tempo {
 
     /// Spectral flux: how much new energy arrives in each short frame. Peaks on drum hits and
     /// note starts. Returns the curve and how many values it has per second.
-    static func onsetEnvelope(_ url: URL) throws -> (env: [Float], rate: Double) {
+    static func onsetEnvelope(_ url: URL, interval: ClosedRange<Double>? = nil) throws -> (env: [Float], rate: Double) {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
         let sr = format.sampleRate
         let hop = sr > 50000 ? 512 : 256, size = hop * 4, half = size / 2
+        if let interval { file.framePosition = Int64(interval.lowerBound * sr) }
+        let end = min(file.length, interval.map { Int64($0.upperBound * sr) } ?? file.length)
         let chunk: AVAudioFrameCount = 32768
         guard file.length > Int64(size * 8), let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk),
               let setup = vDSP_create_fftsetup(vDSP_Length(log2(Double(size))), FFTRadix(kFFTRadix2)) else { return ([], sr / Double(hop)) }
@@ -53,12 +55,13 @@ enum Tempo {
         var re = [Float](repeating: 0, count: half), im = [Float](repeating: 0, count: half)
         var mag = [Float](repeating: 0, count: half), prev = [Float](repeating: 0, count: half)
         var env = [Float]()
-        env.reserveCapacity(Int(file.length) / hop + 1)
+        env.reserveCapacity(max(0, Int(end - file.framePosition)) / hop + 1)
         var mono = [Float](repeating: 0, count: Int(chunk))
         let chans = Int(format.channelCount)
 
-        while file.framePosition < file.length {
-            try file.read(into: buf, frameCount: chunk)
+        while file.framePosition < end {
+            try Task.checkCancellation()
+            try file.read(into: buf, frameCount: AVAudioFrameCount(min(Int64(chunk), end - file.framePosition)))
             let n = Int(buf.frameLength)
             guard n > 0, let ch = buf.floatChannelData else { break }
             mono.withUnsafeMutableBufferPointer { m in
@@ -114,6 +117,27 @@ enum Tempo {
             out[i] = max(0, env[i] - sum / Float(b - a))
         }
         return (out, rate)
+    }
+
+    /// Local attacks only. No quantization or assumptions about the tempo.
+    static func transients(_ url: URL, around time: Double) async throws -> [Double] {
+        let start = max(0, time - 8)
+        let (flux, rate) = try onsetEnvelope(url, interval: start...(time + 8))
+        guard flux.count > 4 else { return [] }
+        // Ignore the first FFT frame (a cold start looks like an attack).
+        let radius = max(1, Int(0.055 * rate))
+        let context = max(radius, Int(0.35 * rate))
+        var times: [Double] = []
+        for i in 2..<(flux.count - 1) where flux[i] > 0 && flux[i] > flux[i-1] && flux[i] >= flux[i+1] {
+            let nearby = flux[max(1, i-radius)...min(flux.count-1, i+radius)]
+            guard nearby.firstIndex(of: nearby.max()!) == i else { continue }
+            let local = flux[max(1, i-context)...min(flux.count-1, i+context)]
+            let mean = local.reduce(0, +) / Float(local.count)
+            guard flux[i] > max(0.01, 3 * mean) else { continue }
+            // A frame spans four hops. Aim just ahead of the attack so it isn't doubled.
+            times.append(start + Double(i + 1) / rate)
+        }
+        return times
     }
 
     // MARK: Tempo and phase

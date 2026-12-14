@@ -27,13 +27,13 @@ fetch() { # family slug, path of the file inside Fontshare's zip
 }
 
 fetch satoshi Satoshi_Complete/Fonts/TTF/Satoshi-Variable.ttf
-fetch panchang Panchang_Complete/Fonts/OTF/Panchang-Bold.otf
+fetch tanker Tanker_Complete/Fonts/OTF/Tanker-Regular.otf
 
 # Inside an Xcode build: put whatever we have into the app's Resources.
 if [ -n "${TARGET_BUILD_DIR:-}" ] && [ -n "${UNLOCALIZED_RESOURCES_FOLDER_PATH:-}" ]; then
     DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
     mkdir -p "$DEST"
-    for f in "$CACHE"/*.ttf "$CACHE"/*.otf; do
+    for f in "$CACHE"/Satoshi-Variable.ttf "$CACHE"/Tanker-Regular.otf; do
         [ -f "$f" ] && cp "$f" "$DEST/"
     done
 fi

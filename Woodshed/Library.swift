@@ -27,6 +27,7 @@ struct Song: Codable, Identifiable, Hashable {
     var loops: [SavedLoop] = []
     var speed: Double = 1
     var filter: Double = 0.5
+    var mutedStems: Set<Stem>?
 }
 
 // MARK: The beat grid
@@ -115,4 +116,8 @@ func clock(_ t: Double, tenths: Bool = false) -> String {
         e.dateEncodingStrategy = .iso8601
         if let data = try? e.encode(songs) { try? data.write(to: indexURL, options: .atomic) }
     }
+}
+
+enum Stem: String, CaseIterable, Codable {
+    case bass = "Bass", other = "Other", vocals = "Vocals"
 }

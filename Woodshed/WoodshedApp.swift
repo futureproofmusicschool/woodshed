@@ -21,6 +21,7 @@ struct WoodshedApp: App {
     let library = Library()
     let player = Player()
     let fetcher = Fetcher()
+    let stems = StemJob()
 
     @Published var selection: Song.ID? { didSet { if selection != oldValue { open() } } }
     @Published private(set) var song: Song?
@@ -31,6 +32,10 @@ struct WoodshedApp: App {
     @Published var renaming: Song?
     /// Taps in the current tap-tempo run, for the counter next to the Tap button.
     @Published private(set) var tapCount = 0
+    /// Dragged loop edges snap to the beat grid. Remembered between launches.
+    @Published var snapEdges = UserDefaults.standard.bool(forKey: "snapEdges") {
+        didSet { UserDefaults.standard.set(snapEdges, forKey: "snapEdges") }
+    }
     private var taps: [Date] = []
     private var keyMonitor: Any?
 
@@ -40,7 +45,10 @@ struct WoodshedApp: App {
             self?.selection = s.id
         }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.saveSettings() }
+            MainActor.assumeIsolated {
+                self?.stems.shutdown()
+                self?.saveSettings()
+            }
         }
         installKeys()
     }
@@ -54,6 +62,7 @@ struct WoodshedApp: App {
             player.speed = s.speed
             player.filter = s.filter
             song = s
+            restoreStems()
             openError = nil
             releaseFocus()
         } catch {
@@ -62,8 +71,33 @@ struct WoodshedApp: App {
         }
     }
 
-    /// Space plays and stops. Stopping leaves the playhead and the view where they are, so you can
-    /// see what you just adjusted; with a loop on, the next press starts the loop from the top.
+    private func restoreStems() {
+        guard let song else { return }
+        let folder = StemJob.folder(for: song.id)
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        do {
+            try player.loadStems(folder, muted: song.mutedStems ?? [])
+            stems.errors[song.id] = nil
+        } catch {
+            stems.errors[song.id] = "Couldn’t load saved stems. Split again to repair them."
+        }
+    }
+
+    func splitStems() {
+        guard let song, !player.hasStems else { return }
+        releaseFocus()
+        stems.start(song, source: library.url(for: song)) { [weak self] in
+            if self?.song?.id == song.id { self?.restoreStems() }
+        }
+    }
+
+    func setMuted(_ muted: Set<Stem>) {
+        player.setMuted(muted)
+        edit { $0.mutedStems = muted }
+    }
+
+    /// Space plays and stops. Stopping leaves the playhead and the view where they are, and the
+    /// next press carries on from there. Return goes back to the loop start.
     func togglePlay() {
         releaseFocus()
         if player.isPlaying {
@@ -105,6 +139,11 @@ struct WoodshedApp: App {
 
     func delete(_ s: Song) {
         if selection == s.id { selection = nil }
+        if stems.running == s.id { stems.cancel() }
+        let folder = StemJob.folder(for: s.id)
+        if FileManager.default.fileExists(atPath: folder.path) {
+            try? FileManager.default.trashItem(at: folder, resultingItemURL: nil)
+        }
         library.remove(s)
     }
 
@@ -168,7 +207,7 @@ struct WoodshedApp: App {
 
     func saveLoop() {
         guard let l = player.loop, let s = song else { return }
-        guard !s.loops.contains(where: { abs($0.start - l.lowerBound) < 0.01 && abs($0.end - l.upperBound) < 0.01 }) else { return }
+        guard !s.loops.contains(where: { abs($0.start - l.lowerBound) < 0.0005 && abs($0.end - l.upperBound) < 0.0005 }) else { return }
         edit { $0.loops.append(SavedLoop(name: s.loopName(l), start: l.lowerBound, end: l.upperBound)); $0.loops.sort { $0.start < $1.start } }
     }
 
@@ -195,6 +234,10 @@ struct WoodshedApp: App {
                     self.togglePlay()
                     return nil
                 }
+                if self.player.editingEnd, mods == [.shift, .option], e.keyCode == 123 || e.keyCode == 124 {
+                    self.player.stepAttack(forward: e.keyCode == 124)
+                    return nil
+                }
                 // Loop edges: Shift + arrows move the start, Option + arrows move the end, 10 ms per
                 // press (hold to keep going).
                 if e.keyCode == 123 || e.keyCode == 124, mods == .shift || mods == .option {
@@ -212,6 +255,8 @@ struct WoodshedApp: App {
                 default: break
                 }
                 switch e.charactersIgnoringModifiers?.lowercased() {
+                case "e": if !e.isARepeat { self.player.toggleEndEditor() }; return nil
+                case "j": if !e.isARepeat { self.player.toggleJoin() }; return nil
                 case "l": self.player.setLoopOn(!self.player.loopOn); return nil
                 case "t": self.tapTempo(); return nil
                 case "[": self.shiftLoop(-1); return nil

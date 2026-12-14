@@ -6,9 +6,9 @@ import SwiftUI
 /// Click to jump. With no loop, drag across it to make one (snaps to beats; hold Option to place it
 /// freely). Once there is a loop, only dragging its edges changes it: any other click or drag just
 /// moves the playhead, so the loop can't be replaced by accident.
-/// Grab a loop edge to move just that edge: free by default, since live drummers drift off any
-/// grid; hold Shift to snap it to the nearest beat. Where panning is on, hold Command and drag
-/// to slide the view along the song, as in Ableton Live.
+/// Grab a loop edge to move just that edge: free, since live drummers drift off any grid, unless
+/// `snapEdges` is on, when it snaps to the nearest beat. Holding Shift does the opposite.
+/// Where panning is on, hold Command and drag to slide the view along the song, as in Ableton Live.
 struct WaveView: View {
     let left: [Float]
     let right: [Float]
@@ -20,6 +20,9 @@ struct WaveView: View {
     let loopOn: Bool
     /// The overview draws bar lines only, sparser.
     var overview = false
+    /// Dragged loop edges snap to the beat grid.
+    var snapEdges = false
+    var attacks: [Double]? = nil
     var onSeek: (Double) -> Void
     /// A new loop drawn by dragging across the waveform.
     var onLoop: (ClosedRange<Double>) -> Void
@@ -119,13 +122,14 @@ struct WaveView: View {
         guard let loop else { return nil }
         let ds = abs(x - px(loop.lowerBound, width)), de = abs(x - px(loop.upperBound, width))
         guard min(ds, de) <= Self.grab else { return nil }
+        if attacks != nil { return de <= Self.grab ? .end : nil }
         return ds <= de ? .start : .end
     }
 
     /// The loop as it would be if the drag ended now.
     private var provisional: ClosedRange<Double>? {
         guard let drag, let t = dragTo else { return nil }
-        let snap = NSEvent.modifierFlags.contains(.shift)
+        let snap = attacks == nil && (snapEdges != NSEvent.modifierFlags.contains(.shift))
         switch drag {
         case .pan, .seek:
             return nil
@@ -195,7 +199,12 @@ struct WaveView: View {
         ctx.fill(hiDown, with: .color(FP.waveR.opacity(0.4 * 0.35)))
 
         // Beat grid. Bar lines stronger, numbered.
-        if let p = song.beatSeconds {
+        if let attacks {
+            for attack in attacks where shown.contains(attack) {
+                let mark = CGRect(x: x(attack) - 1, y: 0, width: 2, height: 11)
+                ctx.fill(Path(mark), with: .color(FP.amber))
+            }
+        } else if let p = song.beatSeconds {
             let beatGap = size.width * CGFloat(p / span)
             let barGap = beatGap * 4
             let showBeats = !overview && beatGap >= 7
@@ -241,7 +250,7 @@ struct WaveView: View {
             ctx.fill(Path(CGRect(x: x0 + w - 2, y: 0, width: 2, height: size.height)), with: .color(edge))
             if !overview {
                 // Grab tabs, so it's obvious the edges can be dragged.
-                for ex in [x0 + 1, x0 + w - 1] {
+                for ex in (attacks == nil ? [x0 + 1, x0 + w - 1] : [x0 + w - 1]) {
                     let tab = CGRect(x: ex - 5, y: mid - 14, width: 10, height: 28)
                     ctx.fill(Path(roundedRect: tab, cornerRadius: 3), with: .color(edge))
                     ctx.fill(Path(CGRect(x: ex - 0.75, y: mid - 8, width: 1.5, height: 16)), with: .color(FP.dark2.opacity(0.8)))

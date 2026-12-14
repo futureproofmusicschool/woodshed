@@ -7,8 +7,17 @@ A Mac practice looper for musicians. Get a song from Spotify or YouTube, then lo
 - **Loops** of 1 to 32 bars, or any stretch you drag. Drag the edges and nudge them 10 ms at a time. Save the loops you come back to.
 - **Speed** from 25% to 125% with the pitch held.
 - **Filter** sweeps from low-pass to high-pass, with presets for "Cut the bass" and "Bass only".
+- **Stems** lets you mute Bass, Other and Vocals independently. Drums stay on.
 
 Songs are kept in `~/Music/Woodshed`.
+
+## Practise with stems
+
+For tracks you have permission to process, click **Split stems** to run the installed iZotope RX 12 Music Rebalance Audio Unit. You can keep practising or switch songs while the split runs. Only one split runs at a time. Cancel discards the unfinished files.
+
+Click a part to mute or restore it. **Other** includes keys, guitar and instrumental leads. **Original mix** clears the mutes and plays the source recording. Woodshed remembers your choices per song.
+
+The four uncompressed files live in `~/Music/Woodshed/Stems` and use about 85 MB per minute at 44.1 kHz stereo. Reopening a song uses these files without running RX. Deleting the song moves its stems to the Trash too.
 
 ## Requirements
 
@@ -33,7 +42,7 @@ ditto build/Build/Products/Release/Woodshed.app /Applications/Woodshed.app
 open /Applications/Woodshed.app
 ```
 
-The build downloads the app's two typefaces, [Satoshi](https://www.fontshare.com/fonts/satoshi) and [Panchang](https://www.fontshare.com/fonts/panchang), from Fontshare. They're free to use but aren't ours to redistribute, so they aren't in this repo. If the download fails, the app still builds and uses the system font.
+The build downloads the app's two typefaces, [Satoshi](https://www.fontshare.com/fonts/satoshi) and [Tanker](https://www.fontshare.com/fonts/tanker), from Fontshare. They're free to use but aren't ours to redistribute, so they aren't in this repo. If the download fails, the app still builds and uses the system font.
 
 To update later, run `git pull` and the last three commands again.
 
@@ -50,7 +59,10 @@ If you said no by mistake, turn it back on in **System Settings → Privacy & Se
 
 | Key | Does |
 | --- | --- |
-| Space | Play and stop. With a loop on, play starts from the top of the loop. |
+| Space | Play and stop. Play carries on from the playhead. |
+| E | Edit end, or finish editing and follow the playhead again |
+| J | Start or stop repeating the loop join |
+| Shift Option ← / → | Move the end to the previous or next transient in Edit end |
 | Return | Back to the loop start |
 | ← → | One bar back or on |
 | L | Loop on or off |
@@ -60,6 +72,10 @@ If you said no by mistake, turn it back on in **System Settings → Privacy & Se
 | Shift ← → / Option ← → | Loop start / end 10 ms earlier or later |
 | T | Tap the tempo |
 | ⌘-drag | Slide the close-up along the song |
+
+For a long chorus, set a rough loop and press **E**. The close-up stays at the end, even when playback wraps. Gold ticks show nearby attacks detected from the recording. Click the close-up to place the end, drag its handle freely, step between attacks with Shift Option and the arrow keys, or fine-tune in 10 ms steps with Option and the arrow keys. **J** repeats the last two seconds into the first 1.5 seconds, shortened for small loops. Adjust the end while listening. Each new pass uses the latest edit. Press **J** again or **Space** to stop and return to your previous position. Press **E** again to restore the normal zoom. Use **Save loop** to keep the adjusted range.
+
+Drag a loop's purple edges to move them. The Snap button snaps them to the beat grid; holding Shift while dragging does the opposite.
 
 Control-click a song in the library to rename or delete it.
 

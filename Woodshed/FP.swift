@@ -3,8 +3,7 @@ import CoreText
 import SwiftUI
 
 // Futureproof Design System v2.1, translated for SwiftUI.
-// Canonical source: futureproof-business-os/docs/design-system/brand.css and
-// docs/futureproof-design-system.md. Values here are copied from there, never invented.
+// Woodshed uses Tanker for display titles and a lighter accent for transport controls.
 
 extension Color {
     init(hex: UInt32, _ alpha: Double = 1) {
@@ -15,14 +14,12 @@ extension Color {
 
 enum FP {
     // Color: core
-    static let purple = Color(hex: 0xa373f8)        // accent: focus, links, highlights, active
-    static let purpleDeep = Color(hex: 0x5d2da8)    // primary button fill
-    static let black = Color(hex: 0x000000)
-    static let dark = Color(hex: 0x1c1429)
-    static let dark2 = Color(hex: 0x120c1c)         // wells, inputs
+    static let purple = Color(hex: 0xbf99ff)        // accent: focus, links, highlights, active
+    static let dark = Color(hex: 0x1c1727)
+    static let dark2 = Color(hex: 0x15101f)         // wells, inputs
     static let white = Color(hex: 0xffffff)
     static let ink = Color(hex: 0xece9f5)           // body text
-    static let dim = Color(hex: 0x9b93b3)           // muted text
+    static let dim = Color(hex: 0xaea6be)           // muted text
     static let border = Color.white.opacity(0.15)
     static let borderSoft = Color.white.opacity(0.08)
     static let borderAccent = Color(hex: 0xa373f8, 0.24)
@@ -43,7 +40,7 @@ enum FP {
     static let radius: CGFloat = 14      // cards
     static let radiusSm: CGFloat = 8     // buttons, inputs, wells
 
-    // Type: Panchang = titles only; Satoshi = everything else.
+    // Type: Tanker = titles only; Satoshi = everything else.
     enum Weight { case regular, medium, bold }
     static func satoshi(_ size: CGFloat, _ w: Weight = .regular) -> Font {
         let name: String
@@ -54,11 +51,11 @@ enum FP {
         }
         return .custom(name, fixedSize: size)
     }
-    static let panchang = "Panchang-Bold"
+    static let tanker = "Tanker-Regular"
 
     /// The fonts ship inside the app, so nothing depends on what's installed on the Mac.
     static func registerFonts() {
-        for (name, ext) in [("Panchang-Bold", "otf"), ("Satoshi-Variable", "ttf")] {
+        for (name, ext) in [("Tanker-Regular", "otf"), ("Satoshi-Variable", "ttf")] {
             if let url = Bundle.main.url(forResource: name, withExtension: ext) {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             }
@@ -69,8 +66,7 @@ enum FP {
 // MARK: Typography recipes
 
 extension View {
-    /// .fp-title: Panchang 700, 24px, -0.01em.
-    func fpTitle() -> some View { font(.custom(FP.panchang, fixedSize: 24)).tracking(-0.24).foregroundStyle(FP.white) }
+    func fpTitle(_ size: CGFloat = 46) -> some View { font(.custom(FP.tanker, fixedSize: size)).tracking(0.4).foregroundStyle(FP.white) }
     /// .fp-kicker: Satoshi 700, 12px, uppercase, 0.14em.
     func fpKicker(_ color: Color = FP.dim) -> some View { font(FP.satoshi(12, .bold)).tracking(1.68).textCase(.uppercase).foregroundStyle(color) }
     /// .fp-heading: Satoshi 700, 18px, white.
@@ -82,34 +78,11 @@ extension View {
     /// .fp-caption: Satoshi 500, 12px, dim.
     func fpCaption(_ color: Color = FP.dim) -> some View { font(FP.satoshi(12, .medium)).foregroundStyle(color) }
 
-    /// Recipe 4, the card: translucent dark, soft border, 14px radius, plain dark depth.
     func fpCard() -> some View {
-        padding(FP.s5)
-            .background(RoundedRectangle(cornerRadius: FP.radius).fill(Color(hex: 0x1c1429, 0.72)))
+        padding(.horizontal, FP.s4)
+            .padding(.vertical, FP.s3)
+            .background(RoundedRectangle(cornerRadius: FP.radius).fill(FP.dark))
             .overlay(RoundedRectangle(cornerRadius: FP.radius).strokeBorder(FP.borderSoft))
-            .shadow(color: Color(red: 3 / 255, green: 4 / 255, blue: 20 / 255, opacity: 0.5), radius: 30, y: 24)
-    }
-}
-
-// MARK: Recipe 3, the page background: two radial glows on black (the only glow in an app)
-
-struct FPBackground: View {
-    var body: some View {
-        Canvas { ctx, size in
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(FP.black))
-            func glow(_ w: CGFloat, _ h: CGFloat, _ cx: CGFloat, _ cy: CGFloat, _ color: Color, _ stop: CGFloat) {
-                var c = ctx
-                c.translateBy(x: size.width * cx, y: size.height * cy)
-                c.scaleBy(x: 1, y: h / w)
-                let r = w / 2
-                c.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: w, height: w)),
-                       with: .radialGradient(Gradient(stops: [.init(color: color, location: 0), .init(color: color.opacity(0), location: stop)]),
-                                             center: .zero, startRadius: 0, endRadius: r))
-            }
-            glow(1100, 620, 0.78, -0.08, Color(hex: 0x241a3a), 0.55)
-            glow(900, 500, 0.12, 1.08, Color(hex: 0x1a1230), 0.50)
-        }
-        .ignoresSafeArea()
     }
 }
 
@@ -142,8 +115,8 @@ private struct FPButtonBody<Label: View>: View {
             .font(FP.satoshi(size == .md ? 15 : 13, .bold))
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, size == .icon ? 0 : (size == .md ? FP.s5 : FP.s3))
-            .frame(minWidth: size == .icon ? 32 : nil, minHeight: size == .md ? 44 : 32)
+            .padding(.horizontal, size == .icon ? 0 : (size == .md ? FP.s3 : 10))
+            .frame(minWidth: size == .icon ? 32 : nil, minHeight: size == .md ? 40 : 30)
             .foregroundStyle(fg)
             .background(RoundedRectangle(cornerRadius: FP.radiusSm).fill(bg))
             .overlay(RoundedRectangle(cornerRadius: FP.radiusSm).strokeBorder(stroke, lineWidth: 1))
@@ -156,15 +129,16 @@ private struct FPButtonBody<Label: View>: View {
     private var fg: Color {
         if active { return FP.purple }
         switch kind {
-        case .primary: return FP.white
+        case .primary: return FP.dark2
         case .secondary: return FP.ink
         case .ghost: return hover ? FP.ink : FP.dim
         case .danger: return FP.red
         }
     }
     private var bg: Color {
+        if active { return FP.purple.opacity(0.14) }
         switch kind {
-        case .primary: return FP.purpleDeep
+        case .primary: return FP.purple
         case .ghost: return hover || pressed ? FP.glass : .clear
         case .secondary, .danger:
             if pressed { return Color.white.opacity(0.04) }
@@ -264,41 +238,5 @@ struct FPField: View {
             .frame(minHeight: height)
             .background(RoundedRectangle(cornerRadius: FP.radiusSm).fill(FP.dark2))
             .overlay(RoundedRectangle(cornerRadius: FP.radiusSm).strokeBorder(focused ? FP.purple : FP.border, lineWidth: focused ? 2 : 1))
-    }
-}
-
-// MARK: 6b.2, the screen well: dark-2, soft border, 8px radius, caption bar
-
-struct FPScreen<Trailing: View, Content: View>: View {
-    let caption: String
-    @ViewBuilder var trailing: () -> Trailing
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: FP.s2) {
-                Text(caption).font(FP.satoshi(9, .bold)).tracking(1.0).textCase(.uppercase).foregroundStyle(FP.dim)
-                Spacer(minLength: 0)
-                trailing()
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 24)
-            content()
-        }
-        .background(RoundedRectangle(cornerRadius: FP.radiusSm).fill(FP.dark2))
-        .overlay(RoundedRectangle(cornerRadius: FP.radiusSm).strokeBorder(FP.borderSoft))
-        .overlay(alignment: .top) {
-            // Inset highlight along the top edge.
-            RoundedRectangle(cornerRadius: FP.radiusSm).stroke(Color.white.opacity(0.04), lineWidth: 1).padding(1).mask(alignment: .top) { Rectangle().frame(height: 3) }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: FP.radiusSm))
-    }
-}
-
-extension FPScreen where Trailing == EmptyView {
-    init(caption: String, @ViewBuilder content: @escaping () -> Content) {
-        self.caption = caption
-        self.trailing = { EmptyView() }
-        self.content = content
     }
 }
